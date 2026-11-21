@@ -1,0 +1,35 @@
+# Raw and processed data are never committed (Section 3.12: not redistributed)
+data/*
+!data/splits/
+!data/README.md
+third_party/
+
+# Model checkpoints, caches, and outputs
+models/
+outputs/predictions/
+outputs/cache/
+outputs/logs/
+*.ckpt
+*.safetensors
+*.bin
+*.pt
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Notebooks
+.ipynb_checkpoints/
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
+.env
+
+# Synthetic smoke-test outputs
+outputs/synthetic/

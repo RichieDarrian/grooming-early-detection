@@ -1,0 +1,35 @@
+# Same as data.yaml but pointing at the synthetic test data (scripts/make_synthetic_data.py)
+seed: 42
+
+paths:
+  raw_pan12: data/synthetic/pan12            # unzip the Zenodo record 3713280 here
+  raw_pjzc: data/synthetic/PJZC.txt         # JsonData/PJZC.txt from the BF-PSR repository
+  interim: data/synthetic/interim                # normalized + deduplicated, before the length filter
+  processed: data/synthetic/processed            # after the length filter, with split labels
+  splits: data/synthetic/splits                  # conversation IDs per split (safe to commit)
+  outputs: outputs/synthetic
+
+preprocessing:
+  lowercase: true
+  max_char_repeat: 3                   # "sooooo" -> "sooo"
+  replace_author_names_in_text: true   # names typed inside messages also become role tokens
+  min_name_length: 3
+
+# Set this after running scripts/02_descriptive.py (see table length_filter_candidates.csv).
+# Conversations with fewer messages are removed in scripts/03_split.py.
+min_messages: 5
+
+split:
+  pan12_val_fraction: 0.15             # held out from the official training split
+  pjzc_train: 0.70
+  pjzc_val: 0.15
+  pjzc_test: 0.15
+
+prefix:
+  rhos: [0.1, 0.3, 0.5, 1.0]
+
+cross_dataset:
+  # A test conversation is dropped when at least this share of its messages
+  # (with at least min_tokens tokens) also appears in the other dataset.
+  overlap_threshold: 0.5
+  min_tokens: 4
