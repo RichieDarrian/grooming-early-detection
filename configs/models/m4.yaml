@@ -1,0 +1,6 @@
+# M4: zero-shot open-weight instruction-tuned LLM (reference only)
+seeds: [0]                  # deterministic, the seed only fixes the subset
+model_name: Qwen/Qwen2.5-7B-Instruct
+max_tokens: 4096
+batch_size: 4
+subset_size: 1000           # stratified test subset (Section 3.7)

@@ -1,0 +1,19 @@
+# M2 (proposed): M1 embeddings + 7 BF-PSR behavioral features + linear SVM.
+# Uses the same settings as M1. If the M1 run with the same dataset / regime /
+# rho / seed exists in models/, its encoder is reused (run M1 first).
+# The shortcut-check variant is run with --model m2_noshortcut.
+seeds: [0, 1, 2]
+encoder: roberta-base
+max_length: 64
+tau: 0.05
+batch_size: 64
+tune_encoder: false
+lr: [1.0e-5, 2.0e-5]
+epochs: [1, 2, 3]
+default_lr: 2.0e-5
+default_epochs: 1
+svm_C: [0.1, 1, 10]
+max_messages_per_class: 100000
+max_steps: null
+embed_batch_size: 256
+cache_rhos: [0.1, 0.3, 0.5, 1.0]

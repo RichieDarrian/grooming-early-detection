@@ -1,0 +1,70 @@
+"""Memory-based input selection for long prefixes (D. Kim et al., 2025), used by M3.
+
+When a prefix does not fit in the model's token limit we keep the most recent
+messages, then add earlier messages in order of their cosine similarity to the
+recent ones, and finally restore chronological order.
+"""
+
+from __future__ import annotations
+
+from typing import Callable, Optional, Sequence
+
+import numpy as np
+from sklearn.feature_extraction.text import TfidfVectorizer
+
+EmbedFn = Callable[[list[str]], np.ndarray]
+
+
+def tfidf_embed(texts: list[str]) -> np.ndarray:
+    """Fallback embedding when no M1 encoder is available (fitted per conversation)."""
+    try:
+        return TfidfVectorizer(token_pattern=r"(?u)\b\w+\b").fit_transform(texts).toarray()
+    except ValueError:  # all texts empty
+        return np.zeros((len(texts), 1))
+
+
+def _cos(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    a = a / (np.linalg.norm(a, axis=1, keepdims=True) + 1e-12)
+    b = b / (np.linalg.norm(b, axis=-1, keepdims=True) + 1e-12)
+    return a @ b.T
+
+
+def select_messages(texts: Sequence[str], token_counts: Sequence[int], budget: int,
+                    embed_fn: Optional[EmbedFn] = None, recent_fraction: float = 0.5) -> list[int]:
+    """Return the indices (in chronological order) of the messages to keep.
+
+    texts / token_counts: one entry per message, in chronological order.
+    budget: maximum total tokens for the selected messages.
+    recent_fraction: share of the budget reserved for the most recent messages.
+    """
+    n = len(texts)
+    if n == 0:
+        return []
+    if sum(token_counts) <= budget:
+        return list(range(n))
+
+    # 1) most recent messages, newest first, until the recent budget is used
+    recent, used = [], 0
+    recent_budget = max(1, int(budget * recent_fraction))
+    for i in range(n - 1, -1, -1):
+        if used + token_counts[i] > recent_budget and recent:
+            break
+        if token_counts[i] > budget:  # a single giant message: keep it alone
+            return [i]
+        recent.append(i)
+        used += token_counts[i]
+    earlier = [i for i in range(n) if i not in set(recent)]
+    if not earlier:
+        return sorted(recent)
+
+    # 2) earlier messages ranked by similarity to the recent ones
+    emb = (embed_fn or tfidf_embed)(list(texts))
+    centroid = emb[recent].mean(axis=0, keepdims=True)
+    sims = _cos(emb[earlier], centroid).ravel()
+    chosen = list(recent)
+    for j in np.argsort(-sims):
+        i = earlier[j]
+        if used + token_counts[i] <= budget:
+            chosen.append(i)
+            used += token_counts[i]
+    return sorted(chosen)

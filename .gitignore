@@ -4,11 +4,9 @@ data/*
 !data/README.md
 third_party/
 
-# Model checkpoints, caches, and outputs
-models/
-outputs/predictions/
-outputs/cache/
-outputs/logs/
+# Model checkpoints and all generated outputs (tables, figures, predictions)
+/models/
+/outputs/
 *.ckpt
 *.safetensors
 *.bin
@@ -30,9 +28,3 @@ venv/
 .vscode/
 .idea/
 .env
-
-# Synthetic smoke-test outputs
-outputs/synthetic/
-
-# Term lists can contain explicit words from the corpus, keep them local
-outputs/tables/descriptive/distinctive_terms_*.csv

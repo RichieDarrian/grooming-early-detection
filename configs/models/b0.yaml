@@ -1,0 +1,9 @@
+# B0: BF-PSR baseline (Milon-Flores & Cordeiro, 2022), original settings
+seeds: [42]
+use_somajo: true
+min_count: 3          # vocabulary threshold of the original code
+max_iter: 600         # MLPClassifier(max_iter=600)
+# Optional lexicon features of the original. Point this to
+# third_party/BF-PSR-Framework/Concurrent Methods/BF-PSR/dataBase to enable
+# (these are pickle files from the public repository; only load files you trust).
+lexicon_dir: null

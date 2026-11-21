@@ -1,0 +1,19 @@
+# M1: contrastive chat embeddings (supervised SimCSE on RoBERTa-base) + linear SVM
+seeds: [0, 1, 2]
+encoder: roberta-base
+max_length: 64              # tokens per message
+tau: 0.05
+batch_size: 64              # half grooming, half non-grooming anchors
+# Grid from Table 3.3. With tune_encoder: true every (lr, epochs) pair trains
+# its own encoder (expensive). Recommended: tune once on rho = 1.0, seed 0,
+# then copy the selected values into default_lr / default_epochs.
+tune_encoder: false
+lr: [1.0e-5, 2.0e-5]
+epochs: [1, 2, 3]
+default_lr: 2.0e-5
+default_epochs: 1
+svm_C: [0.1, 1, 10]
+max_messages_per_class: 100000   # cap on training messages per class (null = all)
+max_steps: null                  # set a small number for quick tests
+embed_batch_size: 256
+cache_rhos: [0.1, 0.3, 0.5, 1.0] # pooled embeddings for all rhos in one pass

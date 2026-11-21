@@ -1,0 +1,58 @@
+"""Standard prediction files: the contract between the predictive layer and
+everything after it (calibration, knapsack, simulation, statistical tests).
+
+Every model writes one parquet file per run with the same columns, so later
+steps never need to know which model produced the scores.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from .data.schema import Conversation, conversation_words, participants
+from .prefix import prefix_messages
+
+COLUMNS = ["conv_id", "dataset", "train_dataset", "split", "y", "score", "pred",
+           "model", "regime", "rho", "rho_train", "seed",
+           "w_rho", "n_messages_prefix", "n_participants_full"]
+
+
+def run_name(model: str, train_dataset: str, test_dataset: str, regime: str,
+             rho: float, seed: int) -> str:
+    data = train_dataset if train_dataset == test_dataset else f"{train_dataset}-to-{test_dataset}"
+    return f"{data}__{model}__{regime}__rho{int(round(rho * 100)):03d}__seed{seed}"
+
+
+def build_frame(convs: list[Conversation], rho: float, score: np.ndarray, pred: np.ndarray,
+                *, model: str, train_dataset: str, regime: str, rho_train: float,
+                seed: int) -> pd.DataFrame:
+    rows = []
+    for c, s, p in zip(convs, score, pred):
+        msgs = prefix_messages(c, rho)
+        rows.append({
+            "conv_id": c.conv_id, "dataset": c.dataset, "train_dataset": train_dataset,
+            "split": c.split, "y": int(c.label), "score": float(s), "pred": int(p),
+            "model": model, "regime": regime, "rho": float(rho), "rho_train": float(rho_train),
+            "seed": int(seed), "w_rho": conversation_words(msgs), "n_messages_prefix": len(msgs),
+            "n_participants_full": len(participants(c.messages)),
+        })
+    return pd.DataFrame(rows, columns=COLUMNS)
+
+
+def save_predictions(df: pd.DataFrame, out_dir: str | Path, name: str) -> Path:
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    path = out_dir / f"{name}.parquet"
+    df.to_parquet(path, index=False)
+    return path
+
+
+def load_predictions(pred_dir: str | Path, split: str | None = "test") -> pd.DataFrame:
+    files = sorted(Path(pred_dir).glob("*.parquet"))
+    if not files:
+        return pd.DataFrame(columns=COLUMNS)
+    df = pd.concat([pd.read_parquet(f) for f in files], ignore_index=True)
+    return df if split is None else df[df["split"] == split].reset_index(drop=True)
