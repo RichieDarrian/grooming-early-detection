@@ -33,3 +33,6 @@ venv/
 
 # Synthetic smoke-test outputs
 outputs/synthetic/
+
+# Term lists can contain explicit words from the corpus, keep them local
+outputs/tables/descriptive/distinctive_terms_*.csv
