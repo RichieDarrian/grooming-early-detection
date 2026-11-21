@@ -88,7 +88,7 @@ class ContrastiveEncoder:
             scaler.step(opt)
             scaler.update()
             sched.step()
-            losses.append(float(loss))
+            losses.append(loss.item())
             if (step + 1) % 200 == 0 or step == total - 1:
                 log.info("encoder step %d/%d loss %.4f", step + 1, total, np.mean(losses[-200:]))
         self.model.eval()
@@ -210,7 +210,7 @@ class ContrastiveSVM(BaseModel):
         best = (-1.0, None, None)
         for C in self.cfg.get("svm_C", [0.1, 1, 10]):
             clf = make_pipeline(SimpleImputer(strategy="median"), StandardScaler(),
-                                LinearSVC(C=C, class_weight="balanced", max_iter=20000,
+                                LinearSVC(C=C, class_weight="balanced", dual="auto", max_iter=20000,
                                           random_state=self.seed))
             clf.fit(Xtr, ytr)
             score = pr_auc(yva, clf.decision_function(Xva))
