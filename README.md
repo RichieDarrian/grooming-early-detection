@@ -73,8 +73,9 @@ Regimes (Section 3.6): `same` trains on prefixes of the same proportion as
 the test data, and `full` trains on full conversations and tests on prefixes.
 Seeds come from the model config (3 seeds for M1, M2, and M3).
 
-M1, M3, and M4 need a GPU (Colab or Kaggle is enough with the defaults:
-LoRA for M3, 7B model in bf16 for M4). `meta-llama/Llama-3.2-1B` is gated, so
+M1, M3, and M4 need a GPU. `notebooks/kaggle_gpu_runs.ipynb` runs them on
+Kaggle (GPU T4 x2) and packages the prediction files; setup steps are in the
+notebook itself. Evaluation then runs locally. `meta-llama/Llama-3.2-1B` is gated, so
 accept its license and run `huggingface-cli login` first.
 
 ## Prediction file format

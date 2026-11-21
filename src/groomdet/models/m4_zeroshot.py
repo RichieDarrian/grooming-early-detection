@@ -48,8 +48,13 @@ class ZeroShotLLM(BaseModel):
         self.tokenizer.padding_side = "left"
         if self.tokenizer.pad_token is None:
             self.tokenizer.pad_token = self.tokenizer.eos_token
-        dtype = torch.bfloat16 if self.device == "cuda" else torch.float32
-        self.model = AutoModelForCausalLM.from_pretrained(name, torch_dtype=dtype).to(self.device).eval()
+        if self.device == "cuda":
+            # bfloat16 where supported, float16 on older GPUs such as the T4.
+            # device_map="auto" spreads a 7B model over two T4s on Kaggle.
+            dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
+            self.model = AutoModelForCausalLM.from_pretrained(name, torch_dtype=dtype, device_map="auto").eval()
+        else:
+            self.model = AutoModelForCausalLM.from_pretrained(name, torch_dtype=torch.float32).eval()
         self.max_tokens = cfg.get("max_tokens", 4096)
         self.yes_ids = self._answer_ids(["Yes", " Yes", "yes", " yes"])
         self.no_ids = self._answer_ids(["No", " No", "no", " no"])
@@ -81,7 +86,7 @@ class ZeroShotLLM(BaseModel):
             for i in range(0, len(prompts), bs):
                 idx = order[i:i + bs]
                 enc = self.tokenizer([prompts[j] for j in idx], return_tensors="pt", padding=True,
-                                     add_special_tokens=False).to(self.device)
+                                     add_special_tokens=False).to(self.model.device)
                 logits = self.model(**enc).logits[:, -1, :].float()
                 lp = torch.log_softmax(logits, dim=-1)
                 yes = torch.logsumexp(lp[:, self.yes_ids], dim=-1)

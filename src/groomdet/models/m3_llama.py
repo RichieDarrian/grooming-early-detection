@@ -8,7 +8,9 @@
   epoch setting (2 to 3) is tuned on validation. The learning-rate grid runs
   only when ``tune_lr`` is true.
 * ``use_lora`` (default true) trains LoRA adapters plus the classification
-  head, which fits a 1B model on a 16 GB GPU. Set it to false for full
+  head, which fits a 1B model on a 16 GB GPU. On GPUs without bfloat16
+  (e.g. the Kaggle / Colab T4) the weights stay in float32 and the forward
+  pass runs in float16 autocast with a gradient scaler. Set it to false for full
   fine-tuning on a larger GPU.
 
 meta-llama/Llama-3.2-1B is a gated model: accept the license on Hugging Face
@@ -48,6 +50,9 @@ class LlamaClassifier(BaseModel):
         self.tokenizer.padding_side = "left"
         self.tokenizer.truncation_side = "left"  # if anything is still too long, keep the latest text
         self.max_tokens = cfg.get("max_tokens", 2048)
+        on_cuda = self.device == "cuda"
+        self.use_bf16 = on_cuda and torch.cuda.is_bf16_supported()
+        self.use_fp16_amp = on_cuda and not self.use_bf16   # e.g. Tesla T4
         self._embed_fn = self._load_memory_encoder(cfg.get("memory_encoder"))
 
     # --- input construction ----------------------------------------------------
@@ -77,7 +82,7 @@ class LlamaClassifier(BaseModel):
         torch = self.torch
         from transformers import AutoModelForSequenceClassification
 
-        dtype = torch.bfloat16 if (self.device == "cuda" and torch.cuda.is_bf16_supported()) else torch.float32
+        dtype = torch.bfloat16 if self.use_bf16 else torch.float32
         model = AutoModelForSequenceClassification.from_pretrained(
             self.model_name, num_labels=2, torch_dtype=dtype)
         model.config.pad_token_id = self.tokenizer.pad_token_id
@@ -105,7 +110,8 @@ class LlamaClassifier(BaseModel):
             for i in range(0, len(texts), bs):
                 idx = order[i:i + bs]
                 enc = self._encode([texts[j] for j in idx]).to(self.device)
-                logits = model(**enc).logits.float()
+                with torch.autocast("cuda", dtype=torch.float16, enabled=self.use_fp16_amp):
+                    logits = model(**enc).logits.float()
                 probs[idx] = torch.softmax(logits, -1)[:, 1].cpu().numpy()
         return probs
 
@@ -126,6 +132,7 @@ class LlamaClassifier(BaseModel):
             opt, lambda s: min(1.0, (s + 1) / max(1, int(0.05 * total_updates)))
             * max(0.0, (total_updates - s) / total_updates))
         rng = np.random.default_rng(self.seed)
+        scaler = torch.amp.GradScaler("cuda", enabled=self.use_fp16_amp)
         best = (-1.0, None, 0)
         for ep in range(1, epochs + 1):
             model.train()
@@ -135,13 +142,16 @@ class LlamaClassifier(BaseModel):
                 idx = order[i:i + bs]
                 enc = self._encode([texts[j] for j in idx]).to(self.device)
                 labels = torch.tensor(y[idx], device=self.device)
-                logits = model(**enc).logits.float()
+                with torch.autocast("cuda", dtype=torch.float16, enabled=self.use_fp16_amp):
+                    logits = model(**enc).logits.float()
                 loss = loss_fn(logits, labels) / accum
-                loss.backward()
+                scaler.scale(loss).backward()
                 running.append(float(loss) * accum)
                 if (step + 1) % accum == 0 or i + bs >= len(texts):
+                    scaler.unscale_(opt)
                     torch.nn.utils.clip_grad_norm_(params, 1.0)
-                    opt.step()
+                    scaler.step(opt)
+                    scaler.update()
                     sched.step()
                     opt.zero_grad(set_to_none=True)
                 if (step + 1) % (accum * 50) == 0:
