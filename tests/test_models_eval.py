@@ -61,3 +61,13 @@ def test_early_detection_rho_star():
                       "rho": [0.1, 0.3, 0.5, 1.0], "f1_mean": [0.5, 0.85, 0.9, 0.92]})
     t = early_detection_table(s)
     assert t.rho_star.iloc[0] == 0.3 and bool(t.H1_supported.iloc[0])
+
+
+def test_m3_token_batches_respect_budget_and_cover_all():
+    from groomdet.models.m3_llama import LlamaClassifier
+    rng = np.random.default_rng(0)
+    lengths = rng.integers(5, 2048, size=500)
+    for r in (None, np.random.default_rng(1)):
+        batches = LlamaClassifier.token_batches(lengths, 8192, r)
+        assert sorted(np.concatenate(batches).tolist()) == list(range(500))
+        assert all(lengths[b].max() * len(b) <= 8192 or len(b) == 1 for b in batches)

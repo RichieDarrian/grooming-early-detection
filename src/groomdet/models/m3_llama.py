@@ -100,15 +100,44 @@ class LlamaClassifier(BaseModel):
                 model.enable_input_require_grads()
         return model.to(self.device)
 
+    def _lengths(self, texts: list[str]) -> np.ndarray:
+        enc = self.tokenizer(texts, truncation=True, max_length=self.max_tokens, add_special_tokens=True)
+        return np.array([len(ids) for ids in enc["input_ids"]])
+
+    @staticmethod
+    def token_batches(lengths: np.ndarray, budget: int, rng=None, chunk: int = 512) -> list[np.ndarray]:
+        """Group conversations of similar length so that (longest x count) <= budget tokens.
+
+        Most conversations are much shorter than the 2,048-token limit, so this
+        packs many short ones into one forward pass instead of one at a time.
+        With ``rng`` the order is shuffled (training), otherwise sorted (scoring).
+        """
+        idx = rng.permutation(len(lengths)) if rng is not None else np.arange(len(lengths))
+        groups = [idx[i:i + chunk] for i in range(0, len(idx), chunk)] if rng is not None else [idx]
+        batches = []
+        for g in groups:
+            g = g[np.argsort(lengths[g], kind="stable")]
+            cur, cur_max = [], 0
+            for i in g:
+                new_max = max(cur_max, int(lengths[i]))
+                if cur and new_max * (len(cur) + 1) > budget:
+                    batches.append(np.array(cur))
+                    cur, new_max = [], int(lengths[i])
+                cur.append(i)
+                cur_max = new_max
+            if cur:
+                batches.append(np.array(cur))
+        if rng is not None:
+            batches = [batches[i] for i in rng.permutation(len(batches))]
+        return batches
+
     def _scores(self, model, texts: list[str]) -> np.ndarray:
         torch = self.torch
         model.eval()
-        bs = self.cfg.get("eval_batch_size", 4)
-        order = np.argsort([len(t) for t in texts])
         probs = np.zeros(len(texts))
+        batches = self.token_batches(self._lengths(texts), self.cfg.get("eval_tokens_per_batch", 16384))
         with torch.no_grad():
-            for i in range(0, len(texts), bs):
-                idx = order[i:i + bs]
+            for idx in batches:
                 enc = self._encode([texts[j] for j in idx]).to(self.device)
                 with torch.autocast("cuda", dtype=torch.float16, enabled=self.use_fp16_amp):
                     logits = model(**enc).logits.float()
@@ -121,13 +150,14 @@ class LlamaClassifier(BaseModel):
         model = self._new_model()
         params = [p for p in model.parameters() if p.requires_grad]
         opt = torch.optim.AdamW(params, lr=lr, weight_decay=0.0)
-        bs, accum = self.cfg.get("batch_size", 1), self.cfg.get("grad_accum", 16)
+        eff = self.cfg.get("effective_batch", 16)          # conversations per optimizer update
+        budget = self.cfg.get("train_tokens_per_batch", 8192)
         n_pos = max(1, int(y.sum()))
         weights = torch.tensor([len(y) / (2 * (len(y) - n_pos)), len(y) / (2 * n_pos)],
                                dtype=torch.float32, device=self.device)
         loss_fn = torch.nn.CrossEntropyLoss(weight=weights)
-        steps_per_epoch = int(np.ceil(len(texts) / bs))
-        total_updates = max(1, steps_per_epoch * epochs // accum)
+        lengths = self._lengths(texts)
+        total_updates = max(1, int(np.ceil(len(texts) * epochs / eff)))
         sched = torch.optim.lr_scheduler.LambdaLR(
             opt, lambda s: min(1.0, (s + 1) / max(1, int(0.05 * total_updates)))
             * max(0.0, (total_updates - s) / total_updates))
@@ -136,27 +166,29 @@ class LlamaClassifier(BaseModel):
         best = (-1.0, None, 0)
         for ep in range(1, epochs + 1):
             model.train()
-            order = rng.permutation(len(texts))
-            running = []
-            for step, i in enumerate(range(0, len(texts), bs)):
-                idx = order[i:i + bs]
+            batches = self.token_batches(lengths, budget, rng)
+            running, seen, pending = [], 0, 0
+            for b, idx in enumerate(batches):
                 enc = self._encode([texts[j] for j in idx]).to(self.device)
                 labels = torch.tensor(y[idx], device=self.device)
                 with torch.autocast("cuda", dtype=torch.float16, enabled=self.use_fp16_amp):
                     logits = model(**enc).logits.float()
-                loss = loss_fn(logits, labels) / accum
-                scaler.scale(loss).backward()
-                running.append(float(loss) * accum)
-                if (step + 1) % accum == 0 or i + bs >= len(texts):
+                loss = loss_fn(logits, labels)
+                scaler.scale(loss * len(idx) / eff).backward()
+                running.append(loss.item())
+                seen += len(idx)
+                pending += len(idx)
+                if pending >= eff or b == len(batches) - 1:
                     scaler.unscale_(opt)
                     torch.nn.utils.clip_grad_norm_(params, 1.0)
                     scaler.step(opt)
                     scaler.update()
                     sched.step()
                     opt.zero_grad(set_to_none=True)
-                if (step + 1) % (accum * 50) == 0:
-                    log.info("epoch %d step %d/%d loss %.4f", ep, step + 1, steps_per_epoch,
-                             np.mean(running[-accum * 50:]))
+                    pending = 0
+                if (b + 1) % 100 == 0:
+                    log.info("epoch %d: %d/%d conversations, loss %.4f", ep, seen, len(texts),
+                             np.mean(running[-100:]))
             val_score = pr_auc(yva, self._scores(model, val_texts))
             log.info("epoch %d val PR-AUC %.4f", ep, val_score)
             if val_score > best[0]:
