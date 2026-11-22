@@ -9,8 +9,8 @@
   only when ``tune_lr`` is true.
 * ``use_lora`` (default true) trains LoRA adapters plus the classification
   head, which fits a 1B model on a 16 GB GPU. On GPUs without bfloat16
-  (e.g. the Kaggle / Colab T4) the weights stay in float32 and the forward
-  pass runs in float16 autocast with a gradient scaler. Set it to false for full
+  (e.g. the Kaggle / Colab T4) the frozen base weights are float16, the
+  trainable weights float32, and training uses a gradient scaler. Set it to false for full
   fine-tuning on a larger GPU.
 
 meta-llama/Llama-3.2-1B is a gated model: accept the license on Hugging Face
@@ -82,7 +82,15 @@ class LlamaClassifier(BaseModel):
         torch = self.torch
         from transformers import AutoModelForSequenceClassification
 
-        dtype = torch.bfloat16 if self.use_bf16 else torch.float32
+        use_lora = self.cfg.get("use_lora", True)
+        if self.use_bf16:
+            dtype = torch.bfloat16
+        elif self.use_fp16_amp and use_lora:
+            # T4: frozen base weights in float16 (half the memory, no per-step casts);
+            # the trainable LoRA and head weights are moved to float32 below.
+            dtype = torch.float16
+        else:
+            dtype = torch.float32
         model = AutoModelForSequenceClassification.from_pretrained(
             self.model_name, num_labels=2, torch_dtype=dtype)
         model.config.pad_token_id = self.tokenizer.pad_token_id
@@ -94,6 +102,10 @@ class LlamaClassifier(BaseModel):
                               target_modules=self.cfg.get("lora_targets",
                                                           ["q_proj", "k_proj", "v_proj", "o_proj"]))
             model = get_peft_model(model, lcfg)
+            if dtype == torch.float16:
+                for p in model.parameters():
+                    if p.requires_grad:
+                        p.data = p.data.float()
         if self.cfg.get("gradient_checkpointing", True) and self.device == "cuda":
             model.gradient_checkpointing_enable()
             if hasattr(model, "enable_input_require_grads"):
@@ -190,6 +202,8 @@ class LlamaClassifier(BaseModel):
                     log.info("epoch %d: %d/%d conversations, loss %.4f", ep, seen, len(texts),
                              np.mean(running[-100:]))
             val_score = pr_auc(yva, self._scores(model, val_texts))
+            if self.device == "cuda":
+                torch.cuda.empty_cache()  # scoring batches fragment memory before the next epoch
             log.info("epoch %d val PR-AUC %.4f", ep, val_score)
             if val_score > best[0]:
                 state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()

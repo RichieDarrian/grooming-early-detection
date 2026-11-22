@@ -30,9 +30,13 @@ Examples:
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import time
 from pathlib import Path
+
+# Less memory fragmentation on long, variable-length batches (must be set before CUDA starts)
+os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
@@ -138,8 +142,6 @@ def main() -> None:
             m1_dir = model_root / run_name("m1", args.dataset, args.dataset, args.regime, rho_train, seed)
             if base_id == "m2":
                 run_cfg["m1_workdir"] = str(m1_dir)
-            if args.model == "m3" and not run_cfg.get("memory_encoder") and (m1_dir / "encoder").exists():
-                run_cfg["memory_encoder"] = str(m1_dir / "encoder")
 
             log.info("=== %s | train rho=%.2f | seed=%d | %d train, %d val ===",
                      args.model, rho_train, seed, len(train), len(val))
