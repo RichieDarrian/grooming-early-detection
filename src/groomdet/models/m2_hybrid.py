@@ -35,7 +35,9 @@ class HybridSVM(ContrastiveSVM):
     def _features(self, convs, rho):
         emb = self.embeddings(convs, rho)
         beh = behavioral_matrix([prefix_messages(c, rho) for c in convs], self.drop_shortcuts)
-        return np.hstack([emb, beh])
+        # float32 so the hstack does not upcast the whole embedding matrix to float64
+        # (that doubled the memory of the PAN12 test features)
+        return np.hstack([emb, np.asarray(beh, dtype=np.float32)])
 
     def fit(self, train, val, rho_train):
         m1_dir = self.cfg.get("m1_workdir")
