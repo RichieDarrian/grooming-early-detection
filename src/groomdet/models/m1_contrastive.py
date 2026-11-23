@@ -126,26 +126,37 @@ class ContrastiveEncoder:
 
 
 def pooled_embeddings(encoder: ContrastiveEncoder, convs: list[Conversation], rhos: list[float],
-                      batch_size: int = 256) -> dict[float, np.ndarray]:
+                      batch_size: int = 256, chunk_messages: int = 50_000) -> dict[float, np.ndarray]:
     """Mean + max pooled message embeddings for every prefix proportion at once.
 
     Every message is encoded only once; prefixes reuse the same embeddings.
+    Conversations are processed in chunks of about `chunk_messages` messages, and the
+    message embeddings of a chunk are pooled and discarded before the next chunk.
+    Peak memory therefore depends on the chunk size, not on the size of the test set
+    (the earlier version kept every message embedding of the whole set in RAM, which
+    was killed on the PAN12 test set).
     """
-    texts, owner = [], []
-    for i, c in enumerate(convs):
-        for m in c.messages:
-            texts.append(m.text)
-            owner.append(i)
-    emb = encoder.embed(texts, batch_size)
-    dim = emb.shape[1] if len(emb) else encoder.model.config.hidden_size
+    dim = encoder.model.config.hidden_size
     out = {rho: np.zeros((len(convs), 2 * dim), dtype=np.float32) for rho in rhos}
-    start = 0
-    for i, c in enumerate(convs):
-        e = emb[start:start + c.n_messages]
-        start += c.n_messages
-        for rho in rhos:
-            k = prefix_length(c.n_messages, rho)
-            out[rho][i] = np.concatenate([e[:k].mean(axis=0), e[:k].max(axis=0)])
+    n, i = len(convs), 0
+    while i < n:
+        # take whole conversations until the chunk is full (always at least one)
+        j, count = i, 0
+        while j < n and (j == i or count + convs[j].n_messages <= chunk_messages):
+            count += convs[j].n_messages
+            j += 1
+        texts = [m.text for c in convs[i:j] for m in c.messages]
+        emb = encoder.embed(texts, batch_size) if texts else np.zeros((0, dim), dtype=np.float32)
+        start = 0
+        for idx in range(i, j):
+            c = convs[idx]
+            e = emb[start:start + c.n_messages]
+            start += c.n_messages
+            for rho in rhos:
+                k = prefix_length(c.n_messages, rho)
+                out[rho][idx] = np.concatenate([e[:k].mean(axis=0), e[:k].max(axis=0)])
+        del emb, texts
+        i = j
     return out
 
 
@@ -197,7 +208,8 @@ class ContrastiveSVM(BaseModel):
         key = (hash(tuple(c.conv_id for c in convs)), rho)
         if key not in self._cache:
             rhos = sorted({rho, *self.cfg.get("cache_rhos", [])})
-            pooled = pooled_embeddings(self.encoder, convs, rhos, self.cfg.get("embed_batch_size", 256))
+            pooled = pooled_embeddings(self.encoder, convs, rhos, self.cfg.get("embed_batch_size", 256),
+                                       self.cfg.get("embed_chunk_messages", 50_000))
             for r, arr in pooled.items():
                 self._cache[(key[0], r)] = arr
         return self._cache[key]
@@ -239,5 +251,9 @@ class ContrastiveSVM(BaseModel):
 
     def predict(self, convs, rho):
         X = self._features(convs, rho)
-        s = self.clf.decision_function(X)
+        # Score in slices: the scaler inside the pipeline makes a float64 copy of X,
+        # which for the full PAN12 test set would double the memory in one go.
+        step = self.cfg.get("predict_chunk", 20_000)
+        s = (np.concatenate([self.clf.decision_function(X[i:i + step]) for i in range(0, len(X), step)])
+             if len(X) else np.zeros(0))
         return s, (s > 0).astype(int)
