@@ -1,4 +1,4 @@
-"""Predictive metrics (Eqs. 2.7-2.9): precision, recall, F1, F0.5, ROC-AUC, PR-AUC."""
+"""Predictive metrics: precision, recall, F1, F0.5, ROC-AUC, PR-AUC."""
 
 from __future__ import annotations
 

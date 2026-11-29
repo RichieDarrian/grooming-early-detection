@@ -1,4 +1,4 @@
-"""Load PAN12 (Zenodo record 3713280) into the common schema (Sections 3.3, 3.4).
+"""Load PAN12 (Zenodo record 3713280) into the common schema.
 
 Expected files somewhere under ``root`` (sub-folders are searched):
   * ``*training-corpus*.xml``           official training conversations

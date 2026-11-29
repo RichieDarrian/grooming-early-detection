@@ -1,4 +1,4 @@
-"""Preprocessing steps of Section 3.4.
+"""Preprocessing steps.
 
 1. Order messages by time (with the original line as tie-breaker).
 2. Replace author IDs with role tokens [A], [B], ... in order of appearance.

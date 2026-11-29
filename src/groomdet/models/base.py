@@ -1,4 +1,4 @@
-"""Common interface for all predictive models (Table 3.3).
+"""Common interface for all predictive models.
 
 ``fit`` trains on prefixes of proportion ``rho_train`` of the training
 conversations and tunes hyperparameters on the validation conversations

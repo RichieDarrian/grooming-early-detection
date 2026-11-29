@@ -1,4 +1,4 @@
-"""Length filter and train / validation / test splits (Section 3.4).
+"""Length filter and train / validation / test splits.
 
 * PAN12 keeps its official train/test split, 15% of train becomes validation.
 * PJZC is split 70/15/15, stratified by label.

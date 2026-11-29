@@ -1,4 +1,4 @@
-"""Validation procedures of Table 3.5 for the predictive layer.
+"""Validation procedures for the predictive layer.
 
 * bootstrap 95% confidence intervals (1,000 resamples)
 * McNemar test on recall between two models (paired, on the true positives)

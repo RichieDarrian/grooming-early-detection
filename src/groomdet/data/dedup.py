@@ -1,4 +1,4 @@
-"""Duplicate removal (Section 3.4).
+"""Duplicate removal.
 
 * Exact duplicates share the hash of their normalized, role-tokenized text.
 * Near duplicates share the hash of a looser key (only letters and digits).

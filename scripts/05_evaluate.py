@@ -1,9 +1,9 @@
-"""Step 5: evaluate all prediction files (Sections 3.7 and 3.11, Table 3.5).
+"""Step 5: evaluate all prediction files.
 
 Outputs in outputs/tables/predictive/:
   metrics_per_run.csv     every (model, dataset, regime, rho, seed) with bootstrap 95% CIs
   metrics_summary.csv     mean and standard deviation over seeds
-  early_detection.csv     F1(rho)/F1(100%), rho*, H1 check (in-domain only)
+  early_detection.csv     F1(rho)/F1(100%), rho*, criterion check (in-domain only)
   two_person_subset.csv   metrics on two-person conversations only (shortcut check)
   shortcut_check.csv      M2 vs M2 without start time / participants, all vs two-person
   mcnemar.csv             pairwise McNemar tests on recall
@@ -140,7 +140,7 @@ def main() -> None:
         cols = GROUP_KEYS + ["n_seeds", "f1_mean", "f0.5_mean", "pr_auc_mean"]
         print(summary[cols].round(3).to_string(index=False))
         if len(early):
-            print("\nEarly detection (H1):")
+            print("\nEarly detection:")
             print(early[[c for c in early.columns if not c.startswith("ratio")]].round(3).to_string(index=False))
     log.info("Tables in %s", out_t)
 

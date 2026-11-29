@@ -1,8 +1,8 @@
-"""Prefix construction (Section 3.6).
+"""Prefix construction.
 
 For a conversation with m messages, the prefix with proportion rho contains the
 first ceil(rho * m) messages, and at least one. The word count of the prefix,
-w_i(rho), is the review cost used later in Eq. 3.4.
+w_i(rho), is used as the review cost of the conversation.
 """
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""Descriptive layer (Section 3.5, Table 3.2).
+"""Descriptive analysis.
 
 Only aggregated statistics are produced. No raw messages are written to any
 table or figure.
@@ -8,7 +8,7 @@ table or figure.
 (iii) number of participants and turn-taking balance
 (iv)  most distinctive terms per class (TF-IDF), with a leakage flag
 Plus: how many conversations a minimum-length filter would remove, to help
-choose ``min_messages`` (Section 3.4).
+choose ``min_messages``.
 """
 
 from __future__ import annotations

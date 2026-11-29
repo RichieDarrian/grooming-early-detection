@@ -2,8 +2,7 @@
 
 The behavioral features are computed from the observed prefix only and are
 standardized together with the embedding. ``drop_shortcuts=True`` gives the
-shortcut-check variant without start time and number of participants
-(Section 3.7, Table 3.5).
+shortcut-check variant without start time and number of participants.
 
 If the M1 run with the same dataset, regime, rho, and seed already saved its
 encoder, M2 reuses it, so M1 and M2 differ only in the added features.
@@ -36,7 +35,6 @@ class HybridSVM(ContrastiveSVM):
         emb = self.embeddings(convs, rho)
         beh = behavioral_matrix([prefix_messages(c, rho) for c in convs], self.drop_shortcuts)
         # float32 so the hstack does not upcast the whole embedding matrix to float64
-        # (that doubled the memory of the PAN12 test features)
         return np.hstack([emb, np.asarray(beh, dtype=np.float32)])
 
     def fit(self, train, val, rho_train):

@@ -1,4 +1,4 @@
-# Raw and processed data are never committed (Section 3.12: not redistributed)
+# Raw and processed data are never committed (they may not be redistributed)
 data/*
 !data/splits/
 !data/README.md

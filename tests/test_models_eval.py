@@ -60,7 +60,7 @@ def test_early_detection_rho_star():
     s = pd.DataFrame({"dataset": "pjzc", "model": "m2", "regime": "same",
                       "rho": [0.1, 0.3, 0.5, 1.0], "f1_mean": [0.5, 0.85, 0.9, 0.92]})
     t = early_detection_table(s)
-    assert t.rho_star.iloc[0] == 0.3 and bool(t.H1_supported.iloc[0])
+    assert t.rho_star.iloc[0] == 0.3 and bool(t.meets_criterion.iloc[0])
 
 
 def test_m3_token_batches_respect_budget_and_cover_all():

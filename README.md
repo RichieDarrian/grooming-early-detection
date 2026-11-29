@@ -1,28 +1,29 @@
 # Early Detection of Online Grooming Conversations
 
-Code for the research proposal *Early Detection of Online Grooming Conversations
-in Chat Logs and Optimization of Moderator Review Prioritization under
-Uncertainty* (Group 21, Data Science Program, BINUS).
+Code for the study *Early Detection of Online Grooming Conversations in Chat
+Logs and Optimization of Moderator Review Prioritization under Uncertainty*
+(Group 21, Data Science Program, BINUS University).
 
-This repository currently covers the **descriptive layer** (Section 3.5) and
-the **predictive layer** (Sections 3.6-3.7, 3.11). Calibration, the knapsack
-model, and the simulation (Sections 3.8-3.10) read the prediction files that
-this code writes.
+The repository covers the **descriptive analysis** and the **predictive
+models**. Every model writes its scores in one standard prediction file
+format, so calibration, the knapsack model, and the simulation can read them
+without knowing which model produced them.
 
 ## Layout
 
 ```
-configs/            data.yaml (paths, splits, rhos), models/*.yaml (Table 3.3)
+configs/            data.yaml (paths, splits, rhos), models/*.yaml (model settings)
 src/groomdet/
-  data/             loaders, preprocessing, dedup, splits (3.3, 3.4)
-  prefix.py         prefixes and review cost w_i(rho) (3.6)
-  descriptive.py    analyses (i)-(iv) of Table 3.2 (3.5)
+  data/             loaders, preprocessing, deduplication, splits
+  prefix.py         conversation prefixes and their word count (review cost)
+  descriptive.py    label distribution, length, participants, distinctive terms
   features/         behavioral features, memory-based input selection
-  models/           b0 BF-PSR, m1 contrastive+SVM, m2 hybrid, m3 LLaMA, m4 zero-shot (3.7)
-  evaluation/       metrics, bootstrap CI, McNemar, early detection / rho* (3.11)
+  models/           b0 BF-PSR, m1 contrastive+SVM, m2 hybrid, m3 LLaMA, m4 zero-shot
+  evaluation/       metrics, bootstrap CI, McNemar test, earliest acceptable prefix
   predictions.py    standard prediction file format
 scripts/            01 build -> 02 descriptive -> 03 split -> 04 train/predict -> 05 evaluate
 tests/              unit tests, tiny offline models for smoke tests
+notebooks/          kaggle_gpu_runs.ipynb for the GPU models
 ```
 
 ## Setup
@@ -65,18 +66,19 @@ python scripts/04_train_predict.py --model m4 --dataset pjzc --regime full
 python scripts/04_train_predict.py --model m2 --dataset pan12 --test-datasets pan12 pjzc --regime full
 python scripts/04_train_predict.py --model m2 --dataset pjzc --test-datasets pjzc pan12 --regime full
 
-# 5. Metrics with bootstrap CIs, rho* and H1, McNemar, shortcut check, cross-dataset
+# 5. Metrics with bootstrap CIs, earliest acceptable prefix rho*, McNemar,
+#    shortcut check, cross-dataset results
 python scripts/05_evaluate.py
 ```
 
-Regimes (Section 3.6): `same` trains on prefixes of the same proportion as
+Regimes: `same` trains on prefixes of the same proportion as
 the test data, and `full` trains on full conversations and tests on prefixes.
 Seeds come from the model config (3 seeds for M1, M2, and M3).
 
 M1, M3, and M4 need a GPU. `notebooks/kaggle_gpu_runs.ipynb` runs them on
 Kaggle (GPU T4 x2) and packages the prediction files; setup steps are in the
-notebook itself. Evaluation then runs locally. `meta-llama/Llama-3.2-1B` is gated, so
-accept its license and run `huggingface-cli login` first.
+notebook itself. Evaluation then runs locally. `meta-llama/Llama-3.2-1B` is
+gated, so accept its license and run `huggingface-cli login` first.
 
 ## Prediction file format
 
@@ -90,7 +92,7 @@ conversation and the columns below. Later steps only use this format.
 | score | model score (higher = more likely grooming), uncalibrated |
 | pred | the model's own 0/1 decision |
 | model, regime, rho, rho_train, seed | run settings |
-| w_rho | words in the observed prefix (review cost, Eq. 3.4) |
+| w_rho | words in the observed prefix (review cost) |
 | n_messages_prefix, n_participants_full | used for the two-person subset |
 
 ## Quick offline test
@@ -128,5 +130,5 @@ pytest
 
 The datasets contain sexually explicit conversations. Keep them on
 access-controlled storage, never commit or upload them, and report only
-aggregated statistics (Section 3.12). The models support human moderators and
+aggregated statistics. The models support human moderators and
 do not make decisions automatically.

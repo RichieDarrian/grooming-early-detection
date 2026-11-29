@@ -6,8 +6,8 @@ Follows ``utils_functions.py`` of the public BF-PSR repository:
     tokenizer if SoMaJo is not installed
   * vocabulary = tokens seen at least 3 times in training
   * PSR++ weights: sublinear tf-idf, w = log2(1 + tfidf / |d|), summed per
-    class (Eq. 2.1), then normalized per class column and per term row
-  * document vector = sum of term vectors / |d| (Eq. 2.2)
+    class, then normalized per class column and per term row
+  * document vector = sum of term vectors / |d|
   * behavioral features: start time (HH, MM min-max scaled), number of
     participants, share of words of the five most active participants
   * optional lexicon features of the original (Depeche, emoticons, correctly

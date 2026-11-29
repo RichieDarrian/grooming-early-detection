@@ -1,7 +1,7 @@
 """M1: contrastive chat embeddings + linear SVM (Borj et al., 2023a).
 
 1. A RoBERTa-base encoder is trained on individual messages with the
-   supervised contrastive loss of Eq. 2.4: each anchor message is paired with
+   supervised contrastive (SimCSE) loss: each anchor message is paired with
    another message of the same class, and the other positives in the batch
    act as negatives.
 2. The message embeddings of a prefix are combined with mean and max pooling.
@@ -78,7 +78,7 @@ class ContrastiveEncoder:
                 hp = self._encode_batch([texts[i] for i in positives])
                 h = torch.nn.functional.normalize(h.float(), dim=-1)
                 hp = torch.nn.functional.normalize(hp.float(), dim=-1)
-                logits = h @ hp.T / tau                                    # Eq. 2.4
+                logits = h @ hp.T / tau                                    # SimCSE logits
                 loss = torch.nn.functional.cross_entropy(
                     logits, torch.arange(len(anchors), device=self.device))
             opt.zero_grad(set_to_none=True)
@@ -132,9 +132,7 @@ def pooled_embeddings(encoder: ContrastiveEncoder, convs: list[Conversation], rh
     Every message is encoded only once; prefixes reuse the same embeddings.
     Conversations are processed in chunks of about `chunk_messages` messages, and the
     message embeddings of a chunk are pooled and discarded before the next chunk.
-    Peak memory therefore depends on the chunk size, not on the size of the test set
-    (the earlier version kept every message embedding of the whole set in RAM, which
-    was killed on the PAN12 test set).
+    Peak memory therefore depends on the chunk size, not on the size of the set.
     """
     dim = encoder.model.config.hidden_size
     out = {rho: np.zeros((len(convs), 2 * dim), dtype=np.float32) for rho in rhos}

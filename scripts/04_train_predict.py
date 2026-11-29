@@ -1,11 +1,11 @@
-"""Step 4: train a model and write standard prediction files (Section 3.7).
+"""Step 4: train a model and write standard prediction files.
 
-Two training regimes (Section 3.6):
+Two training regimes:
   same  train on prefixes of proportion rho, test on prefixes of the same rho
   full  train on full conversations (rho = 1.0), test on every prefix rho
 
-Validation predictions are written as well, because calibration (Section 3.8)
-is fitted on the validation set.
+Validation predictions are written as well, because calibration is fitted
+on the validation set.
 
 Examples:
     # BF-PSR baseline on PJZC, same-proportion regime, all rhos

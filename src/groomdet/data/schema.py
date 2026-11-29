@@ -1,4 +1,4 @@
-"""Common schema shared by PAN12 and PJZC (Section 3.4).
+"""Common schema shared by PAN12 and PJZC.
 
 Every conversation, whatever its source, becomes a ``Conversation`` with an
 ordered list of ``Message`` objects. All later steps only use this schema.
@@ -50,7 +50,7 @@ class Conversation:
 
 
 def n_words(text: str) -> int:
-    """Word count used for conversation length and review cost (Eq. 3.4)."""
+    """Word count used for conversation length and review cost."""
     return len(text.split())
 
 

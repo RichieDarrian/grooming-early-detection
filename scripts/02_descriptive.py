@@ -1,4 +1,4 @@
-"""Step 2: descriptive analysis (Section 3.5, Table 3.2).
+"""Step 2: descriptive analysis.
 
 Runs on data/interim (before the length filter). If data/processed exists,
 the label distribution is also reported per split.

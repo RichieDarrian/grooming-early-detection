@@ -1,4 +1,4 @@
-"""The seven BF-PSR behavioral features used by M2 (Section 3.7).
+"""The seven BF-PSR behavioral features used by M2.
 
 All features are computed from the observed prefix only:
   1. start_time          time of the first message as a fraction of the day
