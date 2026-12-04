@@ -16,4 +16,5 @@ lora_r: 16
 lora_alpha: 32
 lora_dropout: 0.05
 gradient_checkpointing: true
-max_train_conversations: null   # e.g. 20000 for PAN12 on a single GPU (keeps all positives)
+max_train_conversations: null   # e.g. 6000 for PAN12 (keeps all positives, samples negatives)
+test_subset_size: null          # e.g. 5000 for PAN12: fixed stratified test subset (saved to data/splits)

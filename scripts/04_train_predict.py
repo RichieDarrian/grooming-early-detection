@@ -75,8 +75,9 @@ def limit(convs, n, seed):
     return sorted(pick, key=lambda c: c.conv_id)
 
 
-def m4_subset(cfg_data, test, dataset, size, seed):
-    path = resolve(cfg_data["paths"]["splits"]) / f"{dataset}_m4_subset.csv"
+def model_subset(cfg_data, test, dataset, size, seed, model="m4"):
+    """Fixed stratified test subset for the expensive LLM models. The IDs are saved so every run uses the same one."""
+    path = resolve(cfg_data["paths"]["splits"]) / f"{dataset}_{model}_subset.csv"
     if path.exists():
         ids = set(pd.read_csv(path).conv_id)
         return [c for c in test if c.conv_id in ids]
@@ -125,7 +126,9 @@ def main() -> None:
             save_json({"train": args.dataset, "test": ds, "removed_overlap": len(flagged), "remaining": len(test)},
                       out_root / "tables" / f"cross_overlap_{args.dataset}-to-{ds}.json")
         if args.model == "m4":
-            test = m4_subset(cfg_data, test, ds, cfg.get("subset_size", 1000), cfg.get("seeds", [0])[0])
+            test = model_subset(cfg_data, test, ds, cfg.get("subset_size", 1000), cfg.get("seeds", [0])[0], "m4")
+        elif args.model == "m3" and cfg.get("test_subset_size"):
+            test = model_subset(cfg_data, test, ds, cfg["test_subset_size"], 0, "m3")
         tests[ds] = test
 
     for seed in seeds:
