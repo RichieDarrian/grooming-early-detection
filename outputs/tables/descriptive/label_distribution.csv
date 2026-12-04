@@ -1,0 +1,8 @@
+dataset,source,conversations,positive,prevalence_pct
+pan12,ALL,200597,5027,2.506019531697882
+pan12,pan12-test,138644,3273,2.3607224257811374
+pan12,pan12-train,61953,1754,2.831178474004487
+pjzc,ALL,19616,1009,5.143760195758564
+pjzc,Chit chats,5967,0,0.0
+pjzc,PJ chats,1009,1009,100.0
+pjzc,ZIG chats,12640,0,0.0

@@ -1,0 +1,6 @@
+{
+  "train": "pjzc",
+  "test": "pan12",
+  "removed_overlap": 674,
+  "remaining": 56389
+}

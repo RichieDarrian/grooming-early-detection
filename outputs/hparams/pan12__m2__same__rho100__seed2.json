@@ -1,0 +1,54 @@
+{
+  "model": "m2",
+  "train_dataset": "pan12",
+  "regime": "same",
+  "rho_train": 1.0,
+  "seed": 2,
+  "selected": {
+    "encoder": "/tmp/repo/models/pan12__m1__same__rho100__seed2/encoder",
+    "C": 0.1,
+    "val_pr_auc": 0.9687187993753282,
+    "drop_shortcuts": false
+  },
+  "fit_seconds": 509.0,
+  "n_train": 21275,
+  "n_val": 3755,
+  "config": {
+    "seeds": [
+      0,
+      1,
+      2
+    ],
+    "encoder": "roberta-base",
+    "max_length": 64,
+    "tau": 0.05,
+    "batch_size": 64,
+    "tune_encoder": false,
+    "lr": [
+      1e-05,
+      2e-05
+    ],
+    "epochs": [
+      1,
+      2,
+      3
+    ],
+    "default_lr": 2e-05,
+    "default_epochs": 1,
+    "svm_C": [
+      0.1,
+      1,
+      10
+    ],
+    "max_messages_per_class": 100000,
+    "max_steps": null,
+    "embed_batch_size": 256,
+    "cache_rhos": [
+      0.1,
+      0.3,
+      0.5,
+      1.0
+    ],
+    "m1_workdir": "/tmp/repo/models/pan12__m1__same__rho100__seed2"
+  }
+}

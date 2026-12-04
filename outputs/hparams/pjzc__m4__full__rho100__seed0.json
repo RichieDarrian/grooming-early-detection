@@ -1,0 +1,23 @@
+{
+  "model": "m4",
+  "train_dataset": "pjzc",
+  "regime": "full",
+  "rho_train": 1.0,
+  "seed": 0,
+  "selected": {
+    "model_name": "Qwen/Qwen2.5-7B-Instruct",
+    "zero_shot": true
+  },
+  "fit_seconds": 120.4,
+  "n_train": 7654,
+  "n_val": 1641,
+  "config": {
+    "seeds": [
+      0
+    ],
+    "model_name": "Qwen/Qwen2.5-7B-Instruct",
+    "max_tokens": 4096,
+    "batch_size": 4,
+    "subset_size": 1000
+  }
+}

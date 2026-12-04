@@ -1,0 +1,13 @@
+{
+  "dataset": "pan12",
+  "raw": 222055,
+  "empty_after_normalization": 40,
+  "dedup": {
+    "input": 222015,
+    "duplicates_removed": 19323,
+    "label_conflicts_removed": 2095,
+    "output": 200597
+  },
+  "saved": 200597,
+  "path": "C:\\Users\\richi\\Downloads\\grooming-early-detection\\grooming-early-detection\\data\\interim\\pan12.jsonl.gz"
+}

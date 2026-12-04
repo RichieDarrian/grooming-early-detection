@@ -1,0 +1,43 @@
+{
+  "model": "m3",
+  "train_dataset": "pjzc",
+  "regime": "full",
+  "rho_train": 1.0,
+  "seed": 0,
+  "selected": {
+    "lr": 2e-05,
+    "best_epoch": 3,
+    "val_pr_auc": 0.9954797893319575,
+    "use_lora": true
+  },
+  "fit_seconds": 39112.3,
+  "n_train": 7654,
+  "n_val": 1641,
+  "config": {
+    "seeds": [
+      0,
+      1,
+      2
+    ],
+    "model_name": "meta-llama/Llama-3.2-1B",
+    "max_tokens": 2048,
+    "recent_fraction": 0.5,
+    "memory_encoder": null,
+    "tune_lr": false,
+    "lr": [
+      1e-05,
+      2e-05
+    ],
+    "default_lr": 2e-05,
+    "max_epochs": 3,
+    "effective_batch": 16,
+    "train_tokens_per_batch": 6144,
+    "eval_tokens_per_batch": 16384,
+    "use_lora": true,
+    "lora_r": 16,
+    "lora_alpha": 32,
+    "lora_dropout": 0.05,
+    "gradient_checkpointing": true,
+    "max_train_conversations": null
+  }
+}

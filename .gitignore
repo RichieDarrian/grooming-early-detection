@@ -4,9 +4,9 @@ data/*
 !data/README.md
 third_party/
 
-# Model checkpoints and all generated outputs (tables, figures, predictions)
+# Model weights and training checkpoints (large, can be retrained)
 /models/
-/outputs/
+/outputs/checkpoints/
 *.ckpt
 *.safetensors
 *.bin

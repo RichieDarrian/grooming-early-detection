@@ -1,0 +1,54 @@
+{
+  "model": "m2",
+  "train_dataset": "pjzc",
+  "regime": "same",
+  "rho_train": 0.5,
+  "seed": 0,
+  "selected": {
+    "encoder": "/tmp/repo/models/pjzc__m1__same__rho050__seed0/encoder",
+    "C": 0.1,
+    "val_pr_auc": 0.9828387370763851,
+    "drop_shortcuts": false
+  },
+  "fit_seconds": 130.7,
+  "n_train": 7654,
+  "n_val": 1641,
+  "config": {
+    "seeds": [
+      0,
+      1,
+      2
+    ],
+    "encoder": "roberta-base",
+    "max_length": 64,
+    "tau": 0.05,
+    "batch_size": 64,
+    "tune_encoder": false,
+    "lr": [
+      1e-05,
+      2e-05
+    ],
+    "epochs": [
+      1,
+      2,
+      3
+    ],
+    "default_lr": 2e-05,
+    "default_epochs": 1,
+    "svm_C": [
+      0.1,
+      1,
+      10
+    ],
+    "max_messages_per_class": 100000,
+    "max_steps": null,
+    "embed_batch_size": 256,
+    "cache_rhos": [
+      0.1,
+      0.3,
+      0.5,
+      1.0
+    ],
+    "m1_workdir": "/tmp/repo/models/pjzc__m1__same__rho050__seed0"
+  }
+}

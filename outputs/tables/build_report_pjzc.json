@@ -1,0 +1,13 @@
+{
+  "dataset": "pjzc",
+  "raw": 21070,
+  "empty_after_normalization": 0,
+  "dedup": {
+    "input": 21070,
+    "duplicates_removed": 642,
+    "label_conflicts_removed": 812,
+    "output": 19616
+  },
+  "saved": 19616,
+  "path": "C:\\Users\\richi\\Downloads\\grooming-early-detection\\grooming-early-detection\\data\\interim\\pjzc.jsonl.gz"
+}

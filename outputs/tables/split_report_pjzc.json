@@ -1,0 +1,24 @@
+{
+  "length_filter": {
+    "min_messages": 5,
+    "removed_total": 8680,
+    "removed_positive": 439,
+    "removed_negative": 8241,
+    "kept_total": 10936,
+    "kept_positive": 570
+  },
+  "splits": {
+    "train": {
+      "total": 7654,
+      "positive": 399
+    },
+    "val": {
+      "total": 1641,
+      "positive": 85
+    },
+    "test": {
+      "total": 1641,
+      "positive": 86
+    }
+  }
+}

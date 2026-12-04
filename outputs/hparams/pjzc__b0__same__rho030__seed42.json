@@ -1,0 +1,24 @@
+{
+  "model": "b0",
+  "train_dataset": "pjzc",
+  "regime": "same",
+  "rho_train": 0.3,
+  "seed": 42,
+  "selected": {
+    "vocabulary": 10304,
+    "n_features": 10,
+    "lexicon_features": false
+  },
+  "fit_seconds": 3.5,
+  "n_train": 7654,
+  "n_val": 1641,
+  "config": {
+    "seeds": [
+      42
+    ],
+    "use_somajo": true,
+    "min_count": 3,
+    "max_iter": 600,
+    "lexicon_dir": null
+  }
+}

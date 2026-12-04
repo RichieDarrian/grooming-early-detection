@@ -1,0 +1,24 @@
+{
+  "model": "m4",
+  "train_dataset": "pan12",
+  "regime": "full",
+  "rho_train": 1.0,
+  "seed": 0,
+  "selected": {
+    "model_name": "Qwen/Qwen2.5-7B-Instruct",
+    "zero_shot": true
+  },
+  "fit_seconds": 69.9,
+  "n_train": 21275,
+  "n_val": 3755,
+  "config": {
+    "seeds": [
+      0
+    ],
+    "model_name": "Qwen/Qwen2.5-7B-Instruct",
+    "max_tokens": 4096,
+    "batch_size": 8,
+    "subset_size": 1000,
+    "tokens_per_batch": 16384
+  }
+}
