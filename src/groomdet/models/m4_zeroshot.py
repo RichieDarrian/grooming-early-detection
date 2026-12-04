@@ -52,7 +52,12 @@ class ZeroShotLLM(BaseModel):
             # bfloat16 where supported, float16 on older GPUs such as the T4.
             # device_map="auto" spreads a 7B model over two T4s on Kaggle.
             dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
-            self.model = AutoModelForCausalLM.from_pretrained(name, torch_dtype=dtype, device_map="auto").eval()
+            # Leave room on every GPU for activations: weights alone almost fill a T4.
+            n_gpu = torch.cuda.device_count()
+            cap = cfg.get("max_gpu_memory", "11GiB" if n_gpu > 1 else None)
+            max_memory = {i: cap for i in range(n_gpu)} if cap else None
+            self.model = AutoModelForCausalLM.from_pretrained(name, torch_dtype=dtype, device_map="auto",
+                                                              max_memory=max_memory).eval()
         else:
             self.model = AutoModelForCausalLM.from_pretrained(name, torch_dtype=torch.float32).eval()
         self.max_tokens = cfg.get("max_tokens", 4096)
@@ -76,25 +81,54 @@ class ZeroShotLLM(BaseModel):
     def fit(self, train, val, rho_train):
         self.selected = {"model_name": self.cfg.get("model_name"), "zero_shot": True}
 
+    def _last_logits(self, enc):
+        # Only the last position is needed. Running the decoder and the output layer
+        # separately avoids building logits for every position (batch x tokens x vocab).
+        hidden = self.model.model(**enc).last_hidden_state[:, -1, :]
+        return self.model.lm_head(hidden).float()
+
+    def _score(self, texts):
+        torch = self.torch
+        enc = self.tokenizer(texts, return_tensors="pt", padding=True,
+                             add_special_tokens=False).to(self.model.device)
+        lp = torch.log_softmax(self._last_logits(enc), dim=-1)
+        yes = torch.logsumexp(lp[:, self.yes_ids], dim=-1)
+        no = torch.logsumexp(lp[:, self.no_ids], dim=-1)
+        return torch.sigmoid(yes - no).cpu().numpy()
+
     def predict(self, convs, rho):
         torch = self.torch
         prompts = [self.build_prompt(c, rho) for c in convs]
-        bs = self.cfg.get("batch_size", 4)
-        order = np.argsort([len(p) for p in prompts])
+        lengths = [len(self.tokenizer(p, add_special_tokens=False)["input_ids"]) for p in prompts]
+        max_bs = self.cfg.get("batch_size", 4)
+        budget = self.cfg.get("tokens_per_batch", 8192)   # longest prompt x batch size
+        order = list(np.argsort(lengths))
+        batches, cur = [], []
+        for j in order:
+            if cur and (len(cur) >= max_bs or (len(cur) + 1) * lengths[j] > budget):
+                batches.append(cur)
+                cur = []
+            cur.append(j)
+        if cur:
+            batches.append(cur)
         p_yes = np.zeros(len(prompts))
         with torch.no_grad():
-            for i in range(0, len(prompts), bs):
-                idx = order[i:i + bs]
-                enc = self.tokenizer([prompts[j] for j in idx], return_tensors="pt", padding=True,
-                                     add_special_tokens=False).to(self.model.device)
-                logits = self.model(**enc).logits[:, -1, :].float()
-                lp = torch.log_softmax(logits, dim=-1)
-                yes = torch.logsumexp(lp[:, self.yes_ids], dim=-1)
-                no = torch.logsumexp(lp[:, self.no_ids], dim=-1)
-                p_yes[idx] = torch.sigmoid(yes - no).cpu().numpy()
+            for idx in batches:
+                pending = [idx]
+                while pending:                            # on out-of-memory, split the batch in half
+                    part = pending.pop(0)
+                    try:
+                        p_yes[part] = self._score([prompts[j] for j in part])
+                    except torch.OutOfMemoryError:
+                        torch.cuda.empty_cache()
+                        if len(part) == 1:
+                            raise
+                        h = len(part) // 2
+                        pending = [part[:h], part[h:]] + pending
+                        log.warning("out of GPU memory, retrying with batch size %d", h)
+                torch.cuda.empty_cache()
             log.info("M4 scored %d prompts at rho=%.2f", len(prompts), rho)
         return p_yes, (p_yes >= 0.5).astype(int)
-
 
 def stratified_subset(convs: list[Conversation], size: int, seed: int) -> list[Conversation]:
     """Stratified random subset that keeps the class ratio of ``convs``."""
