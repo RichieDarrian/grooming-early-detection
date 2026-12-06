@@ -8,7 +8,7 @@
     "model_name": "Qwen/Qwen2.5-7B-Instruct",
     "zero_shot": true
   },
-  "fit_seconds": 120.4,
+  "fit_seconds": 135.0,
   "n_train": 7654,
   "n_val": 1641,
   "config": {
