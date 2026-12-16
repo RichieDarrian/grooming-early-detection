@@ -12,6 +12,10 @@ third_party/
 *.bin
 *.pt
 
+# Large intermediate outputs that the scripts rebuild (06 in seconds, 07 and 08 in about 3 hours)
+/outputs/calibrated/
+/outputs/simulation/
+
 # Python
 __pycache__/
 *.py[cod]
@@ -25,6 +29,7 @@ venv/
 
 # OS / editor
 .DS_Store
+desktop.ini
 .vscode/
 .idea/
 .env

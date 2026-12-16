@@ -6,6 +6,8 @@ scikit-learn>=1.4
 matplotlib>=3.8
 pyyaml>=6.0
 tqdm>=4.66
+# Fallback knapsack solver for large tables (CBC is bundled with PuLP 2.x, PuLP 4 has a different API)
+pulp==2.9.0
 # Tokenizer used by the original BF-PSR implementation (B0)
 somajo>=2.4
 # Transformer models (M1, M3, M4). Install the torch build that matches your GPU.

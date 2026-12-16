@@ -4,10 +4,12 @@ Code for the study *Early Detection of Online Grooming Conversations in Chat
 Logs and Optimization of Moderator Review Prioritization under Uncertainty*
 (Group 21, Data Science Program, BINUS University).
 
-The repository covers the **descriptive analysis** and the **predictive
-models**. Every model writes its scores in one standard prediction file
-format, so calibration, the knapsack model, and the simulation can read them
-without knowing which model produced them.
+The repository covers the **descriptive analysis**, the **predictive
+models**, and the **prescriptive layer** (calibration, review prioritization
+with a 0-1 knapsack model, and the Monte Carlo simulation). Every model writes
+its scores in one standard prediction file format, so calibration, the
+knapsack model, and the simulation can read them without knowing which model
+produced them.
 
 ## Layout
 
@@ -20,8 +22,10 @@ src/groomdet/
   features/         behavioral features, memory-based input selection
   models/           b0 BF-PSR, m1 contrastive+SVM, m2 hybrid, m3 LLaMA, m4 zero-shot
   evaluation/       metrics, bootstrap CI, McNemar test, earliest acceptable prefix
+  prescriptive/     calibration, review policies, simulation of review batches
   predictions.py    standard prediction file format
 scripts/            01 build -> 02 descriptive -> 03 split -> 04 train/predict -> 05 evaluate
+                    -> 06 calibrate -> 07 prescriptive -> 08 sensitivity
 tests/              unit tests, tiny offline models for smoke tests
 notebooks/          kaggle_gpu_runs.ipynb (M1, M2) and colab_gpu_runs.ipynb (M3, M4)
 ```
@@ -67,13 +71,27 @@ python scripts/04_train_predict.py --model m2 --dataset pan12 --test-datasets pa
 python scripts/04_train_predict.py --model m2 --dataset pjzc --test-datasets pjzc pan12 --regime full
 
 # 5. Metrics with bootstrap CIs, earliest acceptable prefix rho*, McNemar,
-#    shortcut check, cross-dataset results
+#    shortcut check, cross-dataset results, all models on the M4 subset
 python scripts/05_evaluate.py
+
+# 6. Calibration (Platt or isotonic, chosen by cross-validated Brier score
+#    on the validation set) -> outputs/calibrated/
+python scripts/06_calibrate.py
+
+# 7. Review policies under limited capacity: exact knapsack (dynamic programming, CBC through PuLP as fallback)
+#    vs. risk-only, ratio greedy, shortest-first, random, and oracle, on
+#    1,000 batches per capacity-prevalence scenario (about 12 minutes on 2 cores)
+python scripts/07_prescriptive.py
+
+# 8. Sensitivity analysis: one factor at a time and the full grid with
+#    first-order and total-order variance-based indices (about 15 minutes)
+python scripts/08_sensitivity.py
 ```
 
 Regimes: `same` trains on prefixes of the same proportion as
 the test data, and `full` trains on full conversations and tests on prefixes.
-Seeds come from the model config (3 seeds for M1, M2, and M3).
+Seeds come from the model config. M1 and M2 use 3 seeds. M3 was run with 2
+seeds because one training run took about 11 hours on a T4 GPU.
 
 M1, M3, and M4 need a GPU. `notebooks/kaggle_gpu_runs.ipynb` runs M1 and M2 on
 Kaggle (GPU T4 x2) and `notebooks/colab_gpu_runs.ipynb` runs M3 and M4 on Colab
@@ -90,6 +108,23 @@ python scripts/run_local.py finish --results results_kaggle.zip <zip or folder f
 
 `finish` runs the evaluation only when all prediction files are there and belong
 to the current split. `python scripts/run_local.py check` lists what is missing.
+
+## Continuing this research
+
+* **Settings live in the configs.** Every model setting is in `configs/models/<model>.yaml` and every data
+  setting in `configs/data.yaml`. The model code reads them from there, with no second set of defaults, so a changed value is
+  never silently overruled. Try a value without editing a file with `--set key=value`.
+* **Adding a model.** Subclass `BaseModel` (`src/groomdet/models/base.py`): `fit` tunes on the validation
+  set with PR-AUC, `predict` returns a score and a 0/1 decision per conversation. Register it in
+  `build_model` and add `configs/models/<id>.yaml`. Because it writes the standard prediction file, the
+  evaluation, calibration, and simulation steps work for it unchanged.
+* **Adding a review policy.** Write a function `policy(p, cost, budget, rng)` that returns a boolean
+  selection and add it to `POLICIES` in `src/groomdet/prescriptive/policies.py`; `07_prescriptive.py`
+  then simulates it on the same batches as the others.
+* **After a change in the data**, follow the steps at the top of `scripts/run_local.py`, and set a new
+  `RUN_TAG` in both GPU notebooks so old and new results are never mixed.
+* **Before a commit**, run `pytest` and the quick offline test below; changes that should not alter
+  results can be checked by comparing the prediction files before and after.
 
 ## Prediction file format
 
@@ -119,6 +154,8 @@ python scripts/04_train_predict.py --model b0 --dataset pjzc --regime full --dat
 python scripts/04_train_predict.py --model m1 --dataset pjzc --regime full --data-config configs/data_synthetic.yaml \
   --seeds 0 --set encoder=models/tiny/roberta max_steps=15 batch_size=16
 python scripts/05_evaluate.py --data-config configs/data_synthetic.yaml --n-boot 100
+python scripts/06_calibrate.py --data-config configs/data_synthetic.yaml
+python scripts/07_prescriptive.py --data-config configs/data_synthetic.yaml --datasets pjzc --models b0 m1 --reps 20
 pytest
 ```
 
