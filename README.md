@@ -23,7 +23,7 @@ src/groomdet/
   predictions.py    standard prediction file format
 scripts/            01 build -> 02 descriptive -> 03 split -> 04 train/predict -> 05 evaluate
 tests/              unit tests, tiny offline models for smoke tests
-notebooks/          kaggle_gpu_runs.ipynb for the GPU models
+notebooks/          kaggle_gpu_runs.ipynb (M1, M2) and colab_gpu_runs.ipynb (M3, M4)
 ```
 
 ## Setup
@@ -75,10 +75,21 @@ Regimes: `same` trains on prefixes of the same proportion as
 the test data, and `full` trains on full conversations and tests on prefixes.
 Seeds come from the model config (3 seeds for M1, M2, and M3).
 
-M1, M3, and M4 need a GPU. `notebooks/kaggle_gpu_runs.ipynb` runs them on
-Kaggle (GPU T4 x2) and packages the prediction files; setup steps are in the
-notebook itself. Evaluation then runs locally. `meta-llama/Llama-3.2-1B` is
+M1, M3, and M4 need a GPU. `notebooks/kaggle_gpu_runs.ipynb` runs M1 and M2 on
+Kaggle (GPU T4 x2) and `notebooks/colab_gpu_runs.ipynb` runs M3 and M4 on Colab
+(A100); setup steps are in the notebooks. Evaluation then runs locally. `meta-llama/Llama-3.2-1B` is
 gated, so accept its license and run `huggingface-cli login` first.
+
+### Retraining after a change in the PAN12 preprocessing
+
+```bash
+python scripts/run_local.py prepare    # rebuild PAN12, new split, archive old results, train B0
+# commit and push, upload data/processed/*.jsonl.gz, run both GPU notebooks
+python scripts/run_local.py finish --results results_kaggle.zip <zip or folder from Drive>
+```
+
+`finish` runs the evaluation only when all prediction files are there and belong
+to the current split. `python scripts/run_local.py check` lists what is missing.
 
 ## Prediction file format
 
@@ -123,6 +134,8 @@ pytest
   remove anyway.
 * **Message order** uses time stamps with a running clock, so conversations
   that pass midnight keep their order.
+* **HTML entities** such as `&apos;` and `&lt;` are turned back into characters
+  for the datasets listed in `unescape_html` (`configs/data.yaml`), now PAN12.
 * **Author names typed inside messages** are also replaced with role tokens,
   so names like "decoy" cannot leak the label.
 

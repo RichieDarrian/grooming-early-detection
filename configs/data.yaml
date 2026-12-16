@@ -14,6 +14,10 @@ preprocessing:
   max_char_repeat: 3                   # "sooooo" -> "sooo"
   replace_author_names_in_text: true   # names typed inside messages also become role tokens
   min_name_length: 3
+  # Datasets whose HTML entities (&apos; &quot; &lt;) are turned back into characters before
+  # any other step. After changing this, rebuild the data and retrain every model that is
+  # trained or tested on the dataset (scripts/run_local.py does the local part).
+  unescape_html: [pan12]
 
 # Set this after running scripts/02_descriptive.py (see table length_filter_candidates.csv).
 # Conversations with fewer messages are removed in scripts/03_split.py.

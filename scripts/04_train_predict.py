@@ -19,7 +19,7 @@ Examples:
     # Cross-dataset test: train on PAN12, test on PAN12 and PJZC (overlap removed)
     python scripts/04_train_predict.py --model m2 --dataset pan12 --test-datasets pan12 pjzc --regime full
 
-    # Zero-shot reference on a stratified test subset
+    # Zero-shot reference on the full test set (add --part 1 12 to run only part 1 of 12)
     python scripts/04_train_predict.py --model m4 --dataset pjzc --regime full
 
     # Quick check with small samples and config overrides
@@ -98,9 +98,13 @@ def main() -> None:
     ap.add_argument("--data-config", default="configs/data.yaml")
     ap.add_argument("--model-config", default=None)
     ap.add_argument("--set", nargs="*", default=[], help="config overrides key=value")
+    ap.add_argument("--part", nargs=2, type=int, metavar=("I", "N"), default=None,
+                    help="M4 only: predict part I of N of the test set (long runs can then be resumed)")
     ap.add_argument("--limit-train", type=int, default=None, help="debug: subsample training data")
     ap.add_argument("--limit-eval", type=int, default=None, help="debug: subsample val/test data")
     args = ap.parse_args()
+    if args.part and args.model != "m4":
+        ap.error("--part only works with --model m4")
 
     cfg_data = load_config(args.data_config)
     base_id = "m2" if args.model == "m2_noshortcut" else args.model
@@ -125,10 +129,13 @@ def main() -> None:
             test = [c for c in test if c.conv_id not in flagged]
             save_json({"train": args.dataset, "test": ds, "removed_overlap": len(flagged), "remaining": len(test)},
                       out_root / "tables" / f"cross_overlap_{args.dataset}-to-{ds}.json")
-        if args.model == "m4":
-            test = model_subset(cfg_data, test, ds, cfg.get("subset_size", 1000), cfg.get("seeds", [0])[0], "m4")
+        if args.model == "m4" and cfg.get("subset_size"):
+            test = model_subset(cfg_data, test, ds, cfg["subset_size"], cfg.get("seeds", [0])[0], "m4")
         elif args.model == "m3" and cfg.get("test_subset_size"):
             test = model_subset(cfg_data, test, ds, cfg["test_subset_size"], 0, "m3")
+        if args.part:
+            i, n = args.part
+            test = sorted(test, key=lambda c: c.conv_id)[i - 1::n]
         tests[ds] = test
 
     for seed in seeds:

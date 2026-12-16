@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import html
 import re
 import string
 from dataclasses import replace
@@ -19,6 +20,9 @@ EMAIL_RE = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b")
 # Numbers that are not part of an emoticon such as "<3" or ":3"
 NUM_RE = re.compile(r"(?<![<:;=])\b\d+(?:[.,]\d+)*\b")
 TIME_RE = re.compile(r"^\s*(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(am|pm)?\s*$", re.IGNORECASE)
+
+# HTML entities such as &apos; &quot; &lt; &#39; (the closing semicolon is required)
+ENTITY_RE = re.compile(r"&(?:#\d+|#x[0-9a-f]+|[a-z][a-z0-9]*);", re.IGNORECASE)
 
 URL_TOKEN, EMAIL_TOKEN, NUM_TOKEN = "<url>", "<email>", "<num>"
 
@@ -72,7 +76,17 @@ def role_token(index: int) -> str:
     return f"[P{index + 1}]"
 
 
-def normalize_text(text: str, max_repeat: int = 3, lowercase: bool = True) -> str:
+def unescape_entities(text: str) -> str:
+    """'don&apos;t' -> "don't". Two passes, because some text is escaped twice (&amp;apos;)."""
+    for _ in range(2):
+        text = ENTITY_RE.sub(lambda m: html.unescape(m.group(0)), text)
+    return text
+
+
+def normalize_text(text: str, max_repeat: int = 3, lowercase: bool = True,
+                   unescape_html: bool = False) -> str:
+    if unescape_html:  # first, so that "&lt;3" becomes the emoticon "<3" before numbers are replaced
+        text = unescape_entities(text)
     text = text.replace("\r", " ").replace("\n", " ")
     text = URL_RE.sub(f" {URL_TOKEN} ", text)
     text = EMAIL_RE.sub(f" {EMAIL_TOKEN} ", text)
@@ -116,7 +130,8 @@ def preprocess_conversation(conv: Conversation, cfg: dict) -> Conversation:
     # then anonymize so that role tokens keep their upper-case form.
     msgs = [
         replace(m, text=normalize_text(m.text, pcfg.get("max_char_repeat", 3),
-                                       pcfg.get("lowercase", True)))
+                                       pcfg.get("lowercase", True),
+                                       conv.dataset in (pcfg.get("unescape_html") or [])))
         for m in conv.messages
     ]
     conv = replace(conv, messages=msgs)

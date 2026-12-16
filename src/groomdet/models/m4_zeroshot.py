@@ -4,8 +4,8 @@
   minor, and the model answers Yes or No.
 * The score is P(yes) = softmax over the logits of the "Yes" and "No" answer
   tokens at the first generated position.
-* Only run on a stratified test subset because of the computing cost. The
-  subset IDs are saved, so every rho uses the same conversations.
+* Runs on the full test set. ``subset_size`` in the config limits it to a
+  stratified subset, whose IDs are saved so every rho uses the same conversations.
 * No training, so ``fit`` does nothing.
 """
 
