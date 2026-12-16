@@ -15,6 +15,8 @@ third_party/
 # Large intermediate outputs that the scripts rebuild (06 in seconds, 07 and 08 in about 3 hours)
 /outputs/calibrated/
 /outputs/simulation/
+# Leakage check tables hold single words from the data, keep them local
+/outputs/tables/leakage/
 
 # Python
 __pycache__/
