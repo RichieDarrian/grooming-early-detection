@@ -30,7 +30,7 @@ def _job(job):
 
 
 def run_jobs(jobs, workers):
-    """Run the scenarios on ``workers`` processes; every scenario seeds itself, so the order
+    """Run the scenarios on ``workers`` processes. Every scenario seeds itself, so the order
     in which they finish does not change the results."""
     start = time.time()
     results = []
@@ -58,7 +58,7 @@ def summarize(raw: pd.DataFrame, keys=SCEN) -> pd.DataFrame:
 
 
 def compare(raw: pd.DataFrame, keys=SCEN, a="knapsack", b="risk_only") -> pd.DataFrame:
-    """Paired comparison of policy a with policy b per scenario: TP gain per batch, its 95% CI,
+    """Paired comparison of policy a with policy b per scenario, with the TP gain per batch, its 95% CI,
     the share of batches won, tied and lost, and the Wilcoxon signed-rank test."""
     rows = []
     for key, batches in raw.groupby(keys):

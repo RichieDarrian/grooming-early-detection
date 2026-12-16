@@ -1,4 +1,4 @@
-"""Standard prediction files: the contract between the predictive layer and
+"""Standard prediction files, the contract between the predictive layer and
 everything after it (calibration, knapsack, simulation, statistical tests).
 
 Every model writes one parquet file per run with the same columns, so later
@@ -30,7 +30,7 @@ def run_name(model: str, train_dataset: str, test_dataset: str, regime: str,
 def build_frame(convs: list[Conversation], rho: float, score: np.ndarray, pred: np.ndarray,
                 *, model: str, train_dataset: str, regime: str, rho_train: float,
                 seed: int) -> pd.DataFrame:
-    """One row per conversation: label, model output at prefix rho, and the prefix review cost."""
+    """One row per conversation with the label, the model output at prefix rho, and the prefix review cost."""
     rows = []
     for conv, conv_score, conv_pred in zip(convs, score, pred):
         prefix = prefix_messages(conv, rho)

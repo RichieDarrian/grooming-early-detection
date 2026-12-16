@@ -1,7 +1,7 @@
-"""Preprocessing of one conversation, in this order:
+"""Preprocessing of one conversation, in this order
 
 1. Sort the messages by time, with the original line as tie-breaker.
-2. Normalize the text: HTML entities back to characters (datasets listed in ``unescape_html``),
+2. Normalize the text, with HTML entities back to characters (datasets listed in ``unescape_html``),
    URL / e-mail / number placeholders, lower-case, and characters repeated more than three
    times shortened. Emoticons, punctuation, and stopwords stay, because they carry style.
 3. Replace author IDs with role tokens [A], [B], ... in order of appearance, also where a
@@ -22,7 +22,8 @@ URL_RE = re.compile(r"(https?://\S+|www\.\S+)", re.IGNORECASE)
 EMAIL_RE = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b")
 NUM_RE = re.compile(r"(?<![<:;=])\b\d+(?:[.,]\d+)*\b")  # not the digit of an emoticon such as "<3" or ":3"
 TIME_RE = re.compile(r"^\s*(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(am|pm)?\s*$", re.IGNORECASE)
-ENTITY_RE = re.compile(r"&(?:#\d+|#x[0-9a-f]+|[a-z][a-z0-9]*);", re.IGNORECASE)  # &apos; &lt; &#39; ...
+# HTML entities such as &apos or &#39, always closed by a semicolon
+ENTITY_RE = re.compile(r"&(?:#\d+|#x[0-9a-f]+|[a-z][a-z0-9]*);", re.IGNORECASE)
 URL_TOKEN, EMAIL_TOKEN, NUM_TOKEN = "<url>", "<email>", "<num>"
 MINUTES_PER_DAY = 24 * 60
 
@@ -46,7 +47,7 @@ def order_messages(messages: list[Message]) -> list[Message]:
     """Sort messages by time.
 
     Time stamps only have hours and minutes, so a plain sort would scramble a conversation that
-    passes midnight. A running clock is used instead: when the time jumps back by more than 12
+    passes midnight. A running clock is used instead. When the time jumps back by more than 12
     hours, a new day has started. A message without a valid time keeps the clock of the message
     before it, and equal clocks keep the original line order.
     """
@@ -127,7 +128,7 @@ def preprocess_conversation(conv: Conversation, cfg: dict) -> Conversation:
 
 
 def message_line(msg: Message) -> str:
-    """How a message is shown to the text models: "[A] hello there"."""
+    """How a message is shown to the text models, e.g. "[A] hello there"."""
     return f"{msg.author} {msg.text}"
 
 

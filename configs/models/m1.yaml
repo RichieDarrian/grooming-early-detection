@@ -1,11 +1,11 @@
-# M1: contrastive chat embeddings (supervised SimCSE on RoBERTa-base) + linear SVM
+# M1, contrastive chat embeddings (supervised SimCSE on RoBERTa-base) + linear SVM
 seeds: [0, 1, 2]
 encoder: roberta-base
 max_length: 64              # tokens per message
 tau: 0.05                   # SimCSE temperature (Gao et al., 2021)
 batch_size: 64              # half grooming, half non-grooming anchors
-# Hyperparameter grid. With tune_encoder: true every (lr, epochs) pair trains
-# its own encoder (expensive). Recommended: tune once on rho = 1.0, seed 0,
+# Hyperparameter grid. With tune_encoder set to true every (lr, epochs) pair trains
+# its own encoder (expensive). It is best to tune once on rho = 1.0, seed 0,
 # then copy the selected values into default_lr / default_epochs.
 tune_encoder: false
 lr: [1.0e-5, 2.0e-5]

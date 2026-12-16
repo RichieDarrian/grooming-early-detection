@@ -32,7 +32,7 @@ def length_filter(convs: list[Conversation], min_messages: int) -> tuple[list[Co
         "kept_total": len(kept),
         "kept_positive": sum(c.label for c in kept),
     }
-    log.info("Length filter: %s", report)
+    log.info("Length filter %s", report)
     return kept, report
 
 
@@ -59,7 +59,7 @@ def assign_splits(convs: list[Conversation], cfg: dict) -> list[Conversation]:
         split_of.update({conv_id: "train" for conv_id in train_ids})
         split_of.update({conv_id: "val" for conv_id in val_ids})
         split_of.update({c.conv_id: "test" for c in test})
-    else:  # PJZC has no official split: cut off the test set first, then validation from the rest
+    else:  # PJZC has no official split, so the test set is cut off first and then validation from the rest
         test_size = split_cfg.get("pjzc_test", 0.15)
         val_size = split_cfg.get("pjzc_val", 0.15)
         rest_ids, test_ids, rest_labels, _ = train_test_split(
@@ -88,5 +88,5 @@ def apply_split_file(convs: list[Conversation], path: str | Path) -> list[Conver
     split_of = dict(zip(split_table.conv_id, split_table.split))
     missing = [c.conv_id for c in convs if c.conv_id not in split_of]
     if missing:
-        raise ValueError(f"{len(missing)} conversations are not in {path}; delete it to re-split")
+        raise ValueError(f"{len(missing)} conversations are not in {path}. Delete it to re-split")
     return [replace(c, split=split_of[c.conv_id]) for c in convs]

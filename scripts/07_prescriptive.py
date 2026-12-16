@@ -1,4 +1,4 @@
-"""Step 7: review prioritization under limited capacity (RQ2, Sections 3.9-3.11).
+"""Step 7. Review prioritization under limited capacity (RQ2, Sections 3.9-3.11).
 
 For every model and dataset, the calibrated probabilities at the model's earliest
 acceptable prefix rho* are used. For each scenario of the grid
@@ -64,7 +64,7 @@ def plot_heatmaps(comparison: pd.DataFrame, out_dir: Path) -> None:
             ax.set_xlabel("prevalence")
             ax.set_ylabel("capacity (share of words)")
         fig.colorbar(image, ax=axes[0].tolist(), label="gain of knapsack over risk-only (% of TP)")
-        fig.suptitle(f"{dataset.upper()}: relative gain in grooming conversations reviewed")
+        fig.suptitle(f"Relative gain in grooming conversations reviewed, {dataset.upper()}")
         fig.savefig(out_dir / f"gain_heatmap_{dataset}.png", dpi=300, bbox_inches="tight")
         plt.close(fig)
 
@@ -76,7 +76,7 @@ def plot_recall(summary: pd.DataFrame, out_dir: Path, pi: float, model: str) -> 
         for policy in POLICY_LABELS:
             policy_rows = group[group.policy == policy].sort_values("beta")
             ax.plot(policy_rows.beta * 100, policy_rows.recall_b, marker="o", ms=4, label=POLICY_LABELS[policy],
-                    ls="--" if policy == "oracle" else "-")  # dashed: the oracle is an upper bound, not a policy
+                    ls="--" if policy == "oracle" else "-")  # dashed, the oracle is an upper bound, not a policy
         ax.set_xscale("log")  # capacities 1-20% are spaced by factors of about 2
         capacities = sorted(group.beta.unique() * 100)
         ax.set_xticks(capacities, [f"{capacity:g}%" for capacity in capacities])
@@ -128,7 +128,7 @@ def main() -> None:
     for dataset, model in itertools.product(args.datasets, args.models):
         rho = rho_star(root, dataset, model)
         pool, pi0, model_seed = load_pool(root, dataset, model, rho)
-        log.info("%s %s: prefix %.0f%%, seed %d, %d test conversations, validation prevalence %.4f",
+        log.info("%s %s, prefix %.0f%%, seed %d, %d test conversations, validation prevalence %.4f",
                  dataset, model, rho * 100, model_seed, len(pool), pi0)
         for beta, pi in itertools.product(args.betas, args.pis):
             # kappa = 0 and sigma = 0 here, both are varied in 08_sensitivity.py
@@ -153,7 +153,7 @@ def report(raw, table_dir, figure_dir, plot_model):
     plot_recall(summary, figure_dir, pi=0.02, model=plot_model)  # base-case prevalence
 
     significant = comparison.p_value < 0.05
-    log.info("Knapsack vs risk-only: %d of %d scenarios significant at 5%%, mean gain >= 0 in %.0f%%",
+    log.info("Knapsack vs risk-only, %d of %d scenarios significant at 5%%, mean gain >= 0 in %.0f%%",
              int(significant.sum()), len(comparison), 100 * (comparison.gain_mean >= 0).mean())
     with pd.option_context("display.width", 200, "display.max_rows", 200):
         print(comparison[SCEN[:5] + ["tp_knapsack", "tp_risk_only", "rel_gain", "win", "loss", "p_value"]]

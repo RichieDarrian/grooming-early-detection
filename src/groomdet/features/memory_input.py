@@ -33,9 +33,9 @@ def select_messages(texts: Sequence[str], token_counts: Sequence[int], budget: i
                     embed_fn: Optional[EmbedFn] = None, recent_fraction: float = 0.5) -> list[int]:
     """Return the indices (in chronological order) of the messages to keep.
 
-    texts / token_counts: one entry per message, in chronological order.
-    budget: maximum total tokens for the selected messages.
-    recent_fraction: share of the budget reserved for the most recent messages.
+    ``texts`` and ``token_counts`` hold one entry per message, in chronological order.
+    ``budget`` is the maximum total of tokens for the selected messages, and ``recent_fraction``
+    the share of it reserved for the most recent messages.
     """
     n = len(texts)
     if n == 0:
@@ -49,7 +49,7 @@ def select_messages(texts: Sequence[str], token_counts: Sequence[int], budget: i
     for i in range(n - 1, -1, -1):
         if used + token_counts[i] > recent_budget and recent:
             break
-        if token_counts[i] > budget:  # a single giant message: keep it alone
+        if token_counts[i] > budget:  # a single giant message is kept alone
             return [i]
         recent.append(i)
         used += token_counts[i]

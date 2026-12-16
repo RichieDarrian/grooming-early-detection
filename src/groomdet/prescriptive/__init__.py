@@ -1,1 +1,1 @@
-"""Prescriptive layer: calibration, review policies, and the Monte Carlo simulation."""
+"""Prescriptive layer with calibration, review policies, and the Monte Carlo simulation."""

@@ -29,5 +29,5 @@ def load_pjzc(path: str | Path) -> list[Conversation]:
         convs.append(Conversation(conv_id=f"pjzc:{raw['id']}", dataset="pjzc",
                                   source=str(raw.get("source", "unknown")), label=int(raw["label"]),
                                   messages=messages))
-    log.info("PJZC: %d conversations, %d grooming", len(convs), sum(c.label for c in convs))
+    log.info("PJZC has %d conversations, %d grooming", len(convs), sum(c.label for c in convs))
     return convs

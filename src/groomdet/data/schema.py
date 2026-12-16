@@ -24,7 +24,7 @@ class Conversation:
     source: str                        # e.g. "PJ chats", "ZIG chats", "Chit chats", "pan12-train"
     label: int                         # 1 = grooming, 0 = non-grooming
     messages: list[Message] = field(default_factory=list)
-    official_split: str | None = None  # PAN12 only: "train" or "test"
+    official_split: str | None = None  # PAN12 only, "train" or "test"
     split: str | None = None           # "train", "val", or "test" once the data is split
 
     @property

@@ -19,12 +19,12 @@ def _fill(order: np.ndarray, cost: np.ndarray, budget: float) -> np.ndarray:
 # Every policy takes (p, cost, budget, rng) so the simulation can call them the same way.
 
 def risk_only(p, cost, budget, rng=None):
-    """Highest probability first: the usual moderation queue."""
+    """Highest probability first, the usual moderation queue."""
     return _fill(np.argsort(-np.asarray(p), kind="stable"), cost, budget)
 
 
 def ratio_greedy(p, cost, budget, rng=None):
-    """Highest probability per word first: the greedy approximation of the knapsack."""
+    """Highest probability per word first, the greedy approximation of the knapsack."""
     return _fill(np.argsort(-(np.asarray(p) / np.asarray(cost)), kind="stable"), cost, budget)
 
 
@@ -34,7 +34,7 @@ def shortest_first(p, cost, budget, rng=None):
 
 
 def random_order(p, cost, budget, rng=None):
-    """Random order: the lower bound any policy should beat."""
+    """Random order, the lower bound any policy should beat."""
     rng = rng if rng is not None else np.random.default_rng(0)
     return _fill(rng.permutation(len(cost)), cost, budget)
 
@@ -59,7 +59,7 @@ def _knapsack_dp(p, cost, budget):
     words = np.rint(cost).astype(np.int64)
     # best[c] = highest expected TP with at most c words, using the items seen so far
     best = np.zeros(capacity + 1)
-    taken = np.zeros((n, capacity + 1), dtype=bool)  # taken[i, c]: item i is in the best set for c
+    taken = np.zeros((n, capacity + 1), dtype=bool)  # taken[i, c] is True when item i is in the best set for c
     for i in range(n):
         if p[i] <= 0 or words[i] > capacity:
             continue
@@ -89,7 +89,7 @@ def _knapsack_cbc(p, cost, budget, scale):
     review = [pulp.LpVariable(f"x{i}", cat="Binary") for i in range(len(candidates))]
     problem += pulp.lpDot((p[candidates] * scale).tolist(), review)            # expected TP (Eq. 3.1)
     problem += pulp.lpDot(cost[candidates].tolist(), review) <= float(budget)  # capacity (Eq. 3.2)
-    status = problem.solve(pulp.PULP_CBC_CMD(msg=0, gapRel=0.0))  # gapRel=0: proven optimum, not near
+    status = problem.solve(pulp.PULP_CBC_CMD(msg=0, gapRel=0.0))  # gapRel=0 asks for a proven optimum, not a near one
     if pulp.LpStatus[status] != "Optimal":
         raise RuntimeError(f"CBC status {pulp.LpStatus[status]}")
     x = np.zeros(len(p), dtype=bool)

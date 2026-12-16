@@ -1,6 +1,6 @@
-"""Step 1: raw files -> common schema -> normalized, anonymized, deduplicated.
+"""Step 1. Raw files -> common schema -> normalized, anonymized, deduplicated.
 
-Output: data/interim/<dataset>.jsonl.gz (no length filter yet, so the
+Writes data/interim/<dataset>.jsonl.gz (no length filter yet, so the
 descriptive analysis can show what the filter would remove).
 
 Usage:

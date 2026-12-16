@@ -1,7 +1,7 @@
-"""M1: contrastive chat embeddings + linear SVM (Borj et al., 2023a).
+"""M1, contrastive chat embeddings + linear SVM (Borj et al., 2023a).
 
 1. A RoBERTa-base encoder is trained on individual messages with the
-   supervised contrastive (SimCSE) loss: each anchor message is paired with
+   supervised contrastive (SimCSE) loss. Each anchor message is paired with
    another message of the same class, and the other positives in the batch
    act as negatives.
 2. The message embeddings of a prefix are combined with mean and max pooling.
@@ -71,7 +71,7 @@ class ContrastiveEncoder:
         self.model.train()
         losses = []
         for step in range(n_steps):
-            # Class-balanced batch: half grooming, half non-grooming anchors
+            # Class-balanced batch with half grooming and half non-grooming anchors
             anchors = np.concatenate([rng.choice(messages_of_class[label], batch_size // 2) for label in (0, 1)])
             positives = np.array([self._other_same_class(anchor, labels, messages_of_class, rng)
                                   for anchor in anchors])
@@ -130,7 +130,7 @@ def pooled_embeddings(encoder: ContrastiveEncoder, convs: list[Conversation], rh
                       batch_size: int, chunk_messages: int) -> dict[float, np.ndarray]:
     """Mean + max pooled message embeddings for every prefix proportion at once.
 
-    Every message is encoded only once; prefixes reuse the same embeddings.
+    Every message is encoded only once, and prefixes reuse the same embeddings.
     Conversations are processed in chunks of about `chunk_messages` messages, and the
     message embeddings of a chunk are pooled and discarded before the next chunk.
     Peak memory therefore depends on the chunk size, not on the size of the set.
@@ -226,7 +226,7 @@ class ContrastiveSVM(BaseModel):
         Returns (validation PR-AUC, C, fitted pipeline)."""
         best = (-1.0, None, None)
         for C in self.cfg["svm_C"]:
-            # Median imputer: a prefix without a valid time has NaN start time (M2).
+            # Median imputer, because a prefix without a valid time has NaN start time (M2).
             # class_weight="balanced" because grooming is the minority class.
             # max_iter raised from 1000, which does not converge on 1,536 standardized features.
             clf = make_pipeline(SimpleImputer(strategy="median"), StandardScaler(),
@@ -258,7 +258,7 @@ class ContrastiveSVM(BaseModel):
 
     def predict(self, convs, rho):
         features = self._features(convs, rho)
-        # Score in slices: the scaler inside the pipeline makes a float64 copy of the features,
+        # Score in slices, because the scaler inside the pipeline makes a float64 copy of the features,
         # which for the full PAN12 test set would double the memory in one go.
         step = self.cfg["predict_chunk"]
         score = (np.concatenate([self.clf.decision_function(features[i:i + step])

@@ -78,24 +78,24 @@ python scripts/05_evaluate.py
 #    on the validation set) -> outputs/calibrated/
 python scripts/06_calibrate.py
 
-# 7. Review policies under limited capacity: exact knapsack (dynamic programming, CBC through PuLP as fallback)
-#    vs. risk-only, ratio greedy, shortest-first, random, and oracle, on
+# 7. Review policies under limited capacity, comparing the exact knapsack (dynamic programming, with CBC
+#    through PuLP as fallback) with risk-only, ratio greedy, shortest-first, random, and oracle, on
 #    1,000 batches per capacity-prevalence scenario (about 12 minutes on 2 cores)
 python scripts/07_prescriptive.py
 
-# 8. Sensitivity analysis: one factor at a time and the full grid with
+# 8. Sensitivity analysis, one factor at a time and the full grid with
 #    first-order and total-order variance-based indices (about 15 minutes)
 python scripts/08_sensitivity.py
 ```
 
-Regimes: `same` trains on prefixes of the same proportion as
+Of the two regimes, `same` trains on prefixes of the same proportion as
 the test data, and `full` trains on full conversations and tests on prefixes.
 Seeds come from the model config. M1 and M2 use 3 seeds. M3 was run with 2
 seeds because one training run took about 11 hours on a T4 GPU.
 
 M1, M3, and M4 need a GPU. `notebooks/kaggle_gpu_runs.ipynb` runs M1 and M2 on
 Kaggle (GPU T4 x2) and `notebooks/colab_gpu_runs.ipynb` runs M3 and M4 on Colab
-(A100); setup steps are in the notebooks. Evaluation then runs locally. `meta-llama/Llama-3.2-1B` is
+(A100). Setup steps are in the notebooks. Evaluation then runs locally. `meta-llama/Llama-3.2-1B` is
 gated, so accept its license and run `huggingface-cli login` first.
 
 ### Retraining after a change in the PAN12 preprocessing
@@ -112,18 +112,18 @@ to the current split. `python scripts/run_local.py check` lists what is missing.
 ## Continuing this research
 
 * **Settings live in the configs.** Every model setting is in `configs/models/<model>.yaml` and every data
-  setting in `configs/data.yaml`. The model code reads them from there, with no second set of defaults, so a changed value is
-  never silently overruled. Try a value without editing a file with `--set key=value`.
-* **Adding a model.** Subclass `BaseModel` (`src/groomdet/models/base.py`): `fit` tunes on the validation
-  set with PR-AUC, `predict` returns a score and a 0/1 decision per conversation. Register it in
+  setting in `configs/data.yaml`. The model code reads them from there,
+  with no second set of defaults, so a changed value is never silently overruled. Try a value without editing a file with `--set key=value`.
+* **Adding a model.** Subclass `BaseModel` (`src/groomdet/models/base.py`). Its `fit` tunes on the validation
+  set with PR-AUC, and `predict` returns a score and a 0/1 decision per conversation. Register it in
   `build_model` and add `configs/models/<id>.yaml`. Because it writes the standard prediction file, the
   evaluation, calibration, and simulation steps work for it unchanged.
 * **Adding a review policy.** Write a function `policy(p, cost, budget, rng)` that returns a boolean
-  selection and add it to `POLICIES` in `src/groomdet/prescriptive/policies.py`; `07_prescriptive.py`
+  selection and add it to `POLICIES` in `src/groomdet/prescriptive/policies.py`. `07_prescriptive.py`
   then simulates it on the same batches as the others.
 * **After a change in the data**, follow the steps at the top of `scripts/run_local.py`, and set a new
   `RUN_TAG` in both GPU notebooks so old and new results are never mixed.
-* **Before a commit**, run `pytest` and the quick offline test below; changes that should not alter
+* **Before a commit**, run `pytest` and the quick offline test below. Changes that should not alter
   results can be checked by comparing the prediction files before and after.
 
 ## Prediction file format

@@ -1,4 +1,4 @@
-"""Step 2: descriptive analysis.
+"""Step 2. Descriptive analysis.
 
 Runs on data/interim (before the length filter). If data/processed exists,
 the label distribution is also reported per split.
@@ -49,7 +49,7 @@ def main() -> None:
     for dataset in args.datasets:
         path = conversations_path(cfg, "interim", dataset)
         if not path.exists():
-            log.warning("Skipping %s: %s not found (run 01_build_dataset.py)", dataset, path)
+            log.warning("Skipping %s, %s not found (run 01_build_dataset.py)", dataset, path)
             continue
         convs = load_conversations(path)
         all_stats.append(descriptive.conversation_stats(convs))
@@ -63,7 +63,7 @@ def main() -> None:
         else:
             term_convs = convs
         term_tables.append(descriptive.distinctive_terms(term_convs, top_k=args.top_k))
-        log.info("%s: %d conversations analysed", dataset, len(convs))
+        log.info("%s has %d conversations", dataset, len(convs))
 
     if not all_stats:
         raise SystemExit("No data found.")

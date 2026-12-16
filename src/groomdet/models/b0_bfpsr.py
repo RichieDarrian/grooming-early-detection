@@ -1,18 +1,18 @@
-"""B0: BF-PSR baseline (Milon-Flores & Cordeiro, 2022), re-implemented on the
+"""B0, the BF-PSR baseline (Milon-Flores & Cordeiro, 2022), re-implemented on the
 common schema so it runs on any prefix of PAN12 or PJZC.
 
-Follows ``utils_functions.py`` of the public BF-PSR repository:
+Follows ``utils_functions.py`` of the public BF-PSR repository.
   * SoMaJo tokenizer (lower-case except emoticons), falls back to a regex
     tokenizer if SoMaJo is not installed
   * vocabulary = tokens seen at least 3 times in training
-  * PSR++ weights: sublinear tf-idf, w = log2(1 + tfidf / |d|), summed per
+  * PSR++ weights from sublinear tf-idf, w = log2(1 + tfidf / |d|), summed per
     class, then normalized per class column and per term row
   * document vector = sum of term vectors / |d|
-  * behavioral features: start time (HH, MM min-max scaled), number of
+  * behavioral features, namely start time (HH, MM min-max scaled), number of
     participants, share of words of the five most active participants
   * optional lexicon features of the original (Depeche, emoticons, correctly
     spelled words, sexual-topic words, NRC) when ``lexicon_dir`` is given
-  * classifier: MLPClassifier(max_iter=600), original settings
+  * classifier MLPClassifier(max_iter=600) with the original settings
 """
 
 from __future__ import annotations
@@ -95,7 +95,7 @@ class PSRPlus:
         return self
 
     def transform(self, docs: list[list[str]]) -> np.ndarray:
-        """Mean term vector of each document (2 columns: non-grooming, grooming profile)."""
+        """Mean term vector of each document (2 columns, the non-grooming and the grooming profile)."""
         doc_vectors = np.zeros((len(docs), 2))
         for i, doc in enumerate(docs):
             for term in doc:
@@ -130,7 +130,7 @@ class Lexicons:
             self.english = set()
 
     def features(self, doc: list[str], emoticons: set[str]) -> np.ndarray:
-        """Per-word rates; the emotion columns kept are those the original code uses."""
+        """Per-word rates. The emotion columns kept are those the original code uses."""
         n_words = max(1, len(doc))
         term_count = Counter(doc)
         depeche = sum((self.depeche.get(term, np.zeros(8)) * count for term, count in term_count.items()),
@@ -140,7 +140,7 @@ class Lexicons:
         n_emoticons = sum(count for term, count in term_count.items() if term in emoticons)
         n_correct_spelling = sum(count for term, count in term_count.items() if term in self.english)
         n_sexual = sum(count for term, count in term_count.items() if term in self.sexual)
-        # Order of the original: depeche, emoticons, correct spelling, (time), sexual, nrc
+        # Order of the original is depeche, emoticons, correct spelling, (time), sexual, nrc
         return np.concatenate([depeche / n_words, [n_emoticons / n_words, n_correct_spelling / n_words],
                                [n_sexual / n_words], nrc / n_words])
 

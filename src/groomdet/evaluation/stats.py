@@ -16,7 +16,7 @@ from .metrics import METRICS
 def weighted_metrics(y, pred, score, w) -> dict[str, np.ndarray]:
     """All metrics of ``compute_metrics`` for many weightings of the same items at once.
 
-    ``w`` has shape (k, n): row j gives how often each item appears in resample j.
+    ``w`` has shape (k, n), and row j gives how often each item appears in resample j.
     With integer weights this equals running ``compute_metrics`` on the resampled
     rows (ties in the score are grouped the same way as in scikit-learn)."""
     y = np.asarray(y).astype(bool)
@@ -33,7 +33,7 @@ def weighted_metrics(y, pred, score, w) -> dict[str, np.ndarray]:
         f1 = np.where(precision + recall > 0, 2 * precision * recall / (precision + recall), 0.0)
         f05 = np.where(precision + recall > 0, 1.25 * precision * recall / (0.25 * precision + recall), 0.0)
 
-    # Ranking metrics: cumulative TP and FP counts at every distinct score, highest first
+    # Ranking metrics from the cumulative TP and FP counts at every distinct score, highest first
     by_score = np.argsort(-score, kind="mergesort")
     sorted_score = score[by_score]
     tie_ends = np.r_[np.flatnonzero(np.diff(sorted_score) != 0), len(sorted_score) - 1]  # last item per tie

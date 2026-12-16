@@ -18,11 +18,11 @@ def rho_star(root: Path, dataset: str, model: str, default: float = 0.3) -> floa
                     & (early.regime == "full")]
         if len(row) and not np.isnan(row.rho_star.iloc[0]):
             return float(row.rho_star.iloc[0])
-    return default  # no acceptable early prefix: fall back to 30%
+    return default  # no acceptable early prefix, so fall back to 30%
 
 
 def load_pool(root: Path, dataset: str, model: str, rho: float, seed: int | None = None):
-    """Calibrated test predictions of one run: (pool with y, p, w; validation prevalence; seed)."""
+    """Calibrated test predictions of one run as (pool with y, p, w, validation prevalence, seed)."""
     prefix = f"{dataset}__{model}__full__rho{int(round(rho * 100)):03d}__seed"
     files = sorted((root / "calibrated").glob(prefix + "*.parquet"), key=lambda f: int(f.stem.split("seed")[-1]))
     if seed is not None:

@@ -1,4 +1,4 @@
-"""Fair comparison with M4: every model scored on the same test conversations as M4."""
+"""Fair comparison with M4, with every model scored on the same test conversations as M4."""
 
 from __future__ import annotations
 

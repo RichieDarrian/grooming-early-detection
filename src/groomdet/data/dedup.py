@@ -2,7 +2,7 @@
 
 * Exact duplicates share the hash of their normalized, role-tokenized text.
 * Near duplicates share the hash of a looser key (only letters and digits).
-* Cross-dataset overlap: both datasets contain Perverted Justice transcripts,
+* Cross-dataset overlap. Both datasets contain Perverted Justice transcripts,
   but they are cut into conversations differently, so whole-conversation
   hashes miss many overlaps. ``cross_dataset_overlap`` therefore also checks
   message-level overlap before any cross-dataset test.
@@ -40,7 +40,7 @@ def deduplicate(convs: list[Conversation]) -> tuple[list[Conversation], dict]:
     Groups whose members disagree on the label are dropped completely, since
     we cannot tell which label is right.
     """
-    # Union-find over conversation indices: two conversations that share an exact or a near
+    # Union-find over conversation indices. Two conversations that share an exact or a near
     # key end up in the same group, also through a chain (a ~ b exact, b ~ c near).
     parent = list(range(len(convs)))
 
@@ -75,7 +75,7 @@ def deduplicate(convs: list[Conversation]) -> tuple[list[Conversation], dict]:
         "label_conflicts_removed": n_conflicts,
         "output": len(keep),
     }
-    log.info("Dedup: %s", report)
+    log.info("Deduplication %s", report)
     return [convs[index] for index in keep], report
 
 
@@ -104,5 +104,5 @@ def cross_dataset_overlap(reference: list[Conversation], candidates: list[Conver
         msg_keys = _message_keys(conv, min_tokens)
         if msg_keys and len(msg_keys & reference_msg_keys) / len(msg_keys) >= threshold:
             flagged.add(conv.conv_id)
-    log.info("Cross-dataset overlap: %d of %d candidates flagged", len(flagged), len(candidates))
+    log.info("Cross-dataset overlap flagged %d of %d candidates", len(flagged), len(candidates))
     return flagged

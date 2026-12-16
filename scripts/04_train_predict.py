@@ -1,4 +1,4 @@
-"""Step 4: train a model and write standard prediction files.
+"""Step 4. Train a model and write standard prediction files.
 
 Two training regimes:
   same  train on prefixes of proportion rho, test on prefixes of the same rho
@@ -16,7 +16,7 @@ Examples:
     python scripts/04_train_predict.py --model m2 --dataset pjzc --regime full
     python scripts/04_train_predict.py --model m2_noshortcut --dataset pjzc --regime full
 
-    # Cross-dataset test: train on PAN12, test on PAN12 and PJZC (overlap removed)
+    # Cross-dataset test, trained on PAN12 and tested on PAN12 and PJZC (overlap removed)
     python scripts/04_train_predict.py --model m2 --dataset pan12 --test-datasets pan12 pjzc --regime full
 
     # Zero-shot reference on the full test set (add --part 1 12 to run only part 1 of 12)
@@ -118,17 +118,17 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--model", required=True, choices=["b0", "m1", "m2", "m2_noshortcut", "m3", "m4"])
     parser.add_argument("--dataset", required=True, choices=["pan12", "pjzc"], help="training dataset")
-    parser.add_argument("--test-datasets", nargs="+", default=None, help="default: the training dataset")
+    parser.add_argument("--test-datasets", nargs="+", default=None, help="default is the training dataset")
     parser.add_argument("--regime", choices=["same", "full"], required=True)
-    parser.add_argument("--rhos", nargs="+", type=float, default=None, help="default: prefix.rhos of the data config")
-    parser.add_argument("--seeds", nargs="+", type=int, default=None, help="default: seeds of the model config")
+    parser.add_argument("--rhos", nargs="+", type=float, default=None, help="default is prefix.rhos of the data config")
+    parser.add_argument("--seeds", nargs="+", type=int, default=None, help="default is the seeds of the model config")
     parser.add_argument("--data-config", default="configs/data.yaml")
     parser.add_argument("--model-config", default=None)
     parser.add_argument("--set", nargs="*", default=[], help="config overrides key=value")
     parser.add_argument("--part", nargs=2, type=int, metavar=("I", "N"), default=None,
-                        help="M4 only: predict part I of N of the test set (long runs can then be resumed)")
-    parser.add_argument("--limit-train", type=int, default=None, help="debug: subsample training data")
-    parser.add_argument("--limit-eval", type=int, default=None, help="debug: subsample val/test data")
+                        help="M4 only, predict part I of N of the test set (long runs can then be resumed)")
+    parser.add_argument("--limit-train", type=int, default=None, help="for debugging, subsample the training data")
+    parser.add_argument("--limit-eval", type=int, default=None, help="for debugging, subsample the val/test data")
     args = parser.parse_args()
     if args.part and args.model != "m4":
         parser.error("--part only works with --model m4")
@@ -184,7 +184,7 @@ def main() -> None:
                     save_predictions(predictions, pred_dir, run_name(args.model, args.dataset, dataset,
                                                                      args.regime, rho, seed))
                     test_rows = predictions[predictions.split == "test"]
-                    log.info("  %s rho=%.2f: test n=%d, positives=%d, predicted positive=%d",
+                    log.info("  %s rho=%.2f, test n=%d, positives=%d, predicted positive=%d",
                              dataset, rho, len(test_rows), test_rows.y.sum(), test_rows.pred.sum())
             save_json({"model": args.model, "train_dataset": args.dataset, "regime": args.regime,
                        "rho_train": rho_train, "seed": seed, "selected": model.selected,

@@ -1,6 +1,6 @@
 """Load PAN12 (Zenodo record 3713280) into the common schema.
 
-Files expected somewhere under ``root`` (sub-folders are searched):
+Files expected somewhere under ``root`` (sub-folders are searched)
   *training-corpus*.xml            official training conversations
   *training-corpus-predators*.txt  predator author IDs of the training corpus
   *test-corpus*.xml                official test conversations
@@ -71,7 +71,7 @@ def load_pan12(root: str | Path) -> list[Conversation]:
                          official_split=split)
             for conv_id, messages in iter_pan12_xml(files[f"{split}_xml"])
         ]
-        log.info("PAN12 %s: %d conversations, %d grooming", split, len(split_convs),
+        log.info("PAN12 %s has %d conversations, %d grooming", split, len(split_convs),
                  sum(c.label for c in split_convs))
         convs += split_convs
     return convs

@@ -1,4 +1,4 @@
-"""M4: zero-shot open-weight instruction-tuned LLM (reference, dos Santos & Guedes, 2026).
+"""M4, a zero-shot open-weight instruction-tuned LLM (reference, dos Santos & Guedes, 2026).
 
 * A fixed prompt asks whether the chat shows signs of an adult grooming a
   minor, and the model answers Yes or No.
@@ -52,7 +52,7 @@ class ZeroShotLLM(BaseModel):
             # bfloat16 where supported, float16 on older GPUs such as the T4.
             # device_map="auto" spreads a 7B model over two T4s on Kaggle.
             dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
-            # Leave room on every GPU for activations: weights alone almost fill a T4.
+            # Leave room on every GPU for activations, because the weights alone almost fill a T4.
             # On two T4s (15 GiB each) 11 GiB of weights per GPU leaves room for activations.
             n_gpus = torch.cuda.device_count()
             memory_per_gpu = cfg.get("max_gpu_memory") or ("11GiB" if n_gpus > 1 else None)
@@ -70,7 +70,7 @@ class ZeroShotLLM(BaseModel):
         return sorted({self.tokenizer(variant, add_special_tokens=False)["input_ids"][0] for variant in variants})
 
     def build_prompt(self, conv: Conversation, rho: float) -> str:
-        """Chat template with the prefix; 256 tokens are kept free for the instructions."""
+        """Chat template with the prefix, keeping 256 tokens free for the instructions."""
         prefix = prefix_messages(conv, rho)
         lines = [message_line(msg) for msg in prefix]
         token_counts = [len(self.tokenizer(line, add_special_tokens=False)["input_ids"]) + 1 for line in lines]

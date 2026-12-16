@@ -7,7 +7,7 @@ table or figure.
 (ii)  conversation length in messages and words, per class
 (iii) number of participants and turn-taking balance
 (iv)  most distinctive terms per class (TF-IDF), with a leakage flag
-Plus: how many conversations a minimum-length filter would remove, to help
+Plus how many conversations a minimum-length filter would remove, to help
 choose ``min_messages``.
 """
 
@@ -40,7 +40,7 @@ def conversation_stats(convs: list[Conversation]) -> pd.DataFrame:
         n_participants = len(participants(conv.messages))
         n_messages = max(1, conv.n_messages)
         top_sender_share = max(messages_per_author.values()) / n_messages if messages_per_author else np.nan
-        # Turn-taking balance: normalized entropy, 1 = perfectly even, 0 = one person sends everything
+        # Turn-taking balance is the normalized entropy, 1 = perfectly even, 0 = one person sends everything
         if n_participants > 1:
             shares = np.array(list(messages_per_author.values())) / n_messages
             turn_balance = -(shares * np.log(shares)).sum() / np.log(n_participants)
@@ -119,7 +119,7 @@ def length_filter_candidates(stats: pd.DataFrame, thresholds=(1, 2, 3, 4, 5, 6, 
 
 def distinctive_terms(convs: list[Conversation], top_k: int = 30, max_features: int = 50000,
                       leak_terms: tuple[str, ...] = ("decoy", "perverted", "justice", "pj")) -> pd.DataFrame:
-    """Top TF-IDF terms per class: mean TF-IDF in the class minus the other class.
+    """Top TF-IDF terms per class, ranked by mean TF-IDF in the class minus the other class.
 
     Role tokens are removed first. ``possible_leak`` flags terms that look like
     source artifacts (names, placeholders, site words) rather than behavior.
@@ -130,7 +130,7 @@ def distinctive_terms(convs: list[Conversation], top_k: int = 30, max_features: 
     labels = np.array([conv.label for conv in convs])
     if labels.min() == labels.max():
         return pd.DataFrame()
-    # min_df drops rare typos and names; the token pattern keeps placeholders such as <url>
+    # min_df drops rare typos and names, and the token pattern keeps placeholders such as <url>
     vectorizer = TfidfVectorizer(min_df=5 if len(docs) > 1000 else 2, max_features=max_features,
                                  token_pattern=r"(?u)<\w+>|\b\w\w+\b", sublinear_tf=True)
     tfidf = vectorizer.fit_transform(docs)
@@ -162,7 +162,7 @@ def plot_length(stats: pd.DataFrame, out_dir: Path) -> None:
             for lengths, label in zip(length_per_class, (0, 1)):
                 ax_hist.hist(lengths, bins=bins, alpha=0.6, density=True, label=CLASS_NAMES[label])
             ax_hist.set_xscale("log")
-            ax_hist.set_title(f"{dataset.upper()}: {col.replace('n_', '')} per conversation")
+            ax_hist.set_title(f"{col.replace('n_', '').capitalize()} per conversation, {dataset.upper()}")
             ax_hist.set_ylabel("density")
             ax_hist.legend()
             ax_box.boxplot(length_per_class, tick_labels=[CLASS_NAMES[0], CLASS_NAMES[1]], showfliers=False)
@@ -178,7 +178,7 @@ def plot_participants(participant_table: pd.DataFrame, out_dir: Path) -> None:
         pct = group.pivot(index="participants", columns="class", values="pct_of_class").fillna(0)
         ax = pct.plot(kind="bar", figsize=(6, 4), rot=0)
         ax.set_ylabel("% of conversations in class")
-        ax.set_title(f"{dataset.upper()}: participants per conversation")
+        ax.set_title(f"Participants per conversation, {dataset.upper()}")
         plt.tight_layout()
         plt.savefig(out_dir / f"participants_{dataset}.png", dpi=300)
         plt.close()

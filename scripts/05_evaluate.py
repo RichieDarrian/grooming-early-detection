@@ -1,4 +1,4 @@
-"""Step 5: evaluate all prediction files.
+"""Step 5. Evaluate all prediction files.
 
 Outputs in outputs/tables/predictive/:
   metrics_per_run.csv     every (model, dataset, regime, rho, seed) with bootstrap 95% CIs
@@ -71,7 +71,7 @@ def mcnemar_table(predictions: pd.DataFrame) -> pd.DataFrame:
     keys = ["train_dataset", "dataset", "regime", "rho"]
     rows = []
     for key, group in predictions.groupby(keys):
-        # One run per model: the one with the smallest seed
+        # One run per model, the one with the smallest seed
         first_run = {model: runs[runs.seed == runs.seed.min()] for model, runs in group.groupby("model")}
         for model_a, model_b in itertools.combinations(sorted(first_run), 2):
             rows.append({**dict(zip(keys, key)), "model_a": model_a, "model_b": model_b,
@@ -125,7 +125,7 @@ def main() -> None:
     early = early_detection_table(in_domain, args.h1_threshold)
     early.to_csv(table_dir / "early_detection.csv", index=False)
 
-    # Shortcut check: in PJZC no grooming conversation has 3+ participants, so M2 and M2-NS are
+    # Shortcut check. In PJZC no grooming conversation has 3+ participants, so M2 and M2-NS are
     # also compared on two-person conversations only, where the participant count carries no signal
     two_person = predictions[predictions.n_participants_full == 2]
     two_person_summary = summarize(per_run(two_person, 0, with_ci=False)) if len(two_person) else pd.DataFrame()

@@ -17,7 +17,7 @@ EPS = 1e-6  # keeps probabilities away from 0 and 1, where the logit is infinite
 
 
 def _platt_input(score: np.ndarray) -> np.ndarray:
-    """Platt scaling is linear in its input: an SVM margin is used as it is, a probability
+    """Platt scaling is linear in its input. An SVM margin is used as it is, a probability
     (B0, M3) is turned into its logit first."""
     score = np.asarray(score, dtype=float)
     if score.min() >= 0.0 and score.max() <= 1.0:
@@ -30,7 +30,7 @@ class Platt:
     name = "platt"
 
     def fit(self, score, y):
-        # C=1e6 switches off the L2 penalty of scikit-learn: Platt scaling is a plain logistic fit
+        # C=1e6 switches off the L2 penalty of scikit-learn, because Platt scaling is a plain logistic fit
         self.logistic = LogisticRegression(C=1e6, max_iter=1000).fit(_platt_input(score).reshape(-1, 1), y)
         return self
 

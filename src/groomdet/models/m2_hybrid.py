@@ -1,4 +1,4 @@
-"""M2 (proposed): M1 conversation embedding + BF-PSR behavioral features + linear SVM.
+"""M2 (proposed), the M1 conversation embedding + BF-PSR behavioral features + linear SVM.
 
 The behavioral features are computed from the observed prefix only and are
 standardized together with the embedding. ``drop_shortcuts=True`` gives the

@@ -1,15 +1,15 @@
-# M3: fine-tuned LLaMA 3.2 1B with a classification head (Hamm & McKeever, 2025)
+# M3, fine-tuned LLaMA 3.2 1B with a classification head (Hamm & McKeever, 2025)
 seeds: [0, 1, 2]
-model_name: meta-llama/Llama-3.2-1B   # gated: accept the license and log in first
+model_name: meta-llama/Llama-3.2-1B   # gated, accept the license and log in first
 max_tokens: 2048
 recent_fraction: 0.5        # memory input selection (D. Kim et al., 2025)
-memory_encoder: null        # null = TF-IDF similarity (same for every run); or a path to a saved M1 encoder
+memory_encoder: null        # null = TF-IDF similarity (same for every run), or a path to a saved M1 encoder
 tune_lr: false
 lr: [1.0e-5, 2.0e-5]
 default_lr: 2.0e-5
 max_epochs: 3               # best epoch (1-3) chosen on validation PR-AUC
 effective_batch: 16          # conversations per optimizer update
-train_tokens_per_batch: 6144 # length-bucketed batches: longest x count <= this (lower it if out of memory)
+train_tokens_per_batch: 6144 # length-bucketed batches with longest x count <= this (lower it if out of memory)
 eval_tokens_per_batch: 16384
 use_lora: true              # false = full fine-tuning (needs ~24+ GB GPU memory)
 lora_r: 16
@@ -18,4 +18,4 @@ lora_dropout: 0.05
 lora_targets: [q_proj, k_proj, v_proj, o_proj]   # attention projections of every layer
 gradient_checkpointing: true
 max_train_conversations: null   # e.g. 6000 for PAN12 (keeps all positives, samples negatives)
-test_subset_size: null          # e.g. 5000 for PAN12: fixed stratified test subset (saved to data/splits)
+test_subset_size: null          # e.g. 5000 for PAN12, a fixed stratified test subset (saved to data/splits)

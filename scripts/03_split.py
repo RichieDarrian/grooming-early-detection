@@ -1,4 +1,4 @@
-"""Step 3: length filter + train/val/test split + prefix table.
+"""Step 3. Length filter + train/val/test split + prefix table.
 
 Run this after scripts/02_descriptive.py, once ``min_messages`` in
 configs/data.yaml has been chosen.
@@ -58,7 +58,7 @@ def main() -> None:
                     for split in ("train", "val", "test")}
     save_json({"length_filter": filter_report, "splits": split_counts},
               table_dir / f"split_report_{args.dataset}.json")
-    log.info("Splits: %s", split_counts)
+    log.info("Conversations per split %s", split_counts)
 
 
 if __name__ == "__main__":

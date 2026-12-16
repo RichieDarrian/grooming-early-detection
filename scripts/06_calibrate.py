@@ -1,4 +1,4 @@
-"""Step 6: calibrate the risk scores (Section 3.8).
+"""Step 6. Calibrate the risk scores (Section 3.8).
 
 For every in-domain, full-regime run with validation predictions, Platt scaling
 and isotonic regression are fitted on the validation set. The method with the

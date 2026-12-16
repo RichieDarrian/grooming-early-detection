@@ -46,7 +46,7 @@ def step(script: str, *args: str) -> None:
 
 def expected_runs():
     """Every (train, test, model, regime, rho, seed) of the study. B0 and the SVM models also
-    run the "same" regime and the cross-dataset test; M3 and M4 only the in-domain full regime."""
+    run the "same" regime and the cross-dataset test. M3 and M4 only run the in-domain full regime."""
     for train in ("pjzc", "pan12"):
         for model, seeds in SEEDS.items():
             for seed in seeds:
@@ -102,7 +102,7 @@ def prepare(cfg: dict, outputs: Path, with_b0: bool) -> None:
             step("04_train_predict.py", "--model", "b0", "--dataset", train, "--regime", "full",
                  "--test-datasets", train, OTHER[train])
         step("04_train_predict.py", "--model", "b0", "--dataset", "pan12", "--regime", "same")
-    print("\nNext: commit and push, upload data/processed/pjzc.jsonl.gz and pan12.jsonl.gz to the private "
+    print("\nNext, commit and push, upload data/processed/pjzc.jsonl.gz and pan12.jsonl.gz to the private "
           "Kaggle Dataset and to Google Drive, then run both GPU notebooks.")
 
 
@@ -146,19 +146,20 @@ def check(cfg: dict, outputs: Path) -> bool:
         if not (file_test_ids == test_ids[test] if train == test
                 else file_test_ids and file_test_ids <= test_ids[test]):
             wrong.append(name)
-    print(f"\n{n_expected} prediction files expected: {n_expected - len(missing) - len(wrong)} OK, "
+    print(f"\n{n_expected} prediction files expected, {n_expected - len(missing) - len(wrong)} OK, "
           f"{len(missing)} missing, {len(wrong)} from another split or incomplete")
     for title, names in (("Missing", missing), ("Outdated or incomplete", wrong)):
         for name in names:
-            print(f"  {title}: {name}")
+            print(f"  {title} {name}")
     return not missing and not wrong
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("action", choices=["prepare", "finish", "check"])
-    parser.add_argument("--results", nargs="+", default=[], help="finish: zip files or folders from Kaggle and Colab")
-    parser.add_argument("--skip-b0", action="store_true", help="prepare: do not train B0")
+    parser.add_argument("--results", nargs="+", default=[],
+                        help="for finish, the zip files or folders from Kaggle and Colab")
+    parser.add_argument("--skip-b0", action="store_true", help="for prepare, do not train B0")
     args = parser.parse_args()
     cfg = load_config("configs/data.yaml")
     outputs = resolve(cfg["paths"]["outputs"])

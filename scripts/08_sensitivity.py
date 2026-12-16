@@ -1,4 +1,4 @@
-"""Step 8: sensitivity analysis of the review policy (RQ3, Section 3.10).
+"""Step 8. Sensitivity analysis of the review policy (RQ3, Section 3.10).
 
 Around the base case (beta = 5%, pi = 2%, kappa = 0, rho = rho* of the model,
 sigma = 0), one factor is changed at a time with R = 1,000 batches per setting.
@@ -79,7 +79,7 @@ def plot_tornado(oat: pd.DataFrame, base_case: dict, dataset: str, out_dir: Path
     ax.axvline(base_gain, color="black", lw=1)
     ax.set_yticks(range(len(bars)), [bar[0] for bar in bars])
     ax.set_xlabel("relative gain of knapsack over risk-only (% of TP)")
-    ax.set_title(f"{dataset.upper()}: one factor at a time around the base case")
+    ax.set_title(f"One factor at a time around the base case, {dataset.upper()}")
     fig.tight_layout()
     fig.savefig(out_dir / f"tornado_{dataset}.png", dpi=300)
     plt.close(fig)
@@ -116,7 +116,7 @@ def main() -> None:
         for rho in sorted(set(args.rhos) | {base_rho}):
             pools[dataset, rho] = load_pool(root, dataset, args.model, rho)
 
-    # One factor at a time: every level of one factor, the others at the base case
+    # One factor at a time, every level of one factor with the others at the base case
     levels = {"beta": args.betas, "pi": args.pis, "kappa": args.kappas, "rho": args.rhos, "sigma": args.sigmas}
     oat_jobs, seen = [], set()
     for dataset in args.datasets:
@@ -131,7 +131,7 @@ def main() -> None:
                 oat_jobs.append((dataset, args.model, setting["rho"], model_seed, pool, pi0, setting["beta"],
                                  setting["pi"], setting["kappa"], setting["sigma"], args.oat_reps, args.n, args.seed,
                                  None))
-    log.info("One factor at a time: %d settings x %d batches", len(oat_jobs), args.oat_reps)
+    log.info("One factor at a time, %d settings x %d batches", len(oat_jobs), args.oat_reps)
     oat_raw = run_jobs(oat_jobs, args.workers)
     oat_raw.to_parquet(simulation_dir / "sensitivity_oat.parquet", index=False)
     oat = compare(oat_raw)
@@ -147,14 +147,14 @@ def main() -> None:
             pool, pi0, model_seed = pools[dataset, rho]
             grid_jobs.append((dataset, args.model, rho, model_seed, pool, pi0, beta, pi, float(kappa), sigma,
                               args.grid_reps, args.n, args.seed, GAIN_POLICIES))
-    log.info("Full grid: %d cells x %d batches", len(grid_jobs), args.grid_reps)
+    log.info("Full grid, %d cells x %d batches", len(grid_jobs), args.grid_reps)
     grid_raw = run_jobs(grid_jobs, args.workers)
     grid_raw.to_parquet(simulation_dir / "sensitivity_grid.parquet", index=False)
     grid = compare(grid_raw)
     grid.to_csv(table_dir / "sensitivity_grid.csv", index=False)
     indices = []
     for dataset, cells in grid.groupby("dataset"):
-        cells = cells.assign(rel_gain=cells.rel_gain.fillna(0))  # NaN when risk-only finds no TP: no gain
+        cells = cells.assign(rel_gain=cells.rel_gain.fillna(0))  # NaN when risk-only finds no TP, counted as no gain
         dataset_indices = sobol_full_factorial(cells, list(levels), "rel_gain")
         dataset_indices.insert(0, "dataset", dataset)
         dataset_indices["share_nonnegative_gain"] = float((cells.gain_mean >= 0).mean())

@@ -1,4 +1,4 @@
-"""M3: fine-tuned LLaMA 3.2 1B with a classification head (Hamm & McKeever, 2025).
+"""M3, a fine-tuned LLaMA 3.2 1B with a classification head (Hamm & McKeever, 2025).
 
 * Input = prefix messages as "[A] text" lines. When the prefix is longer than
   ``max_tokens`` (2,048), messages are selected with the memory method of
@@ -13,7 +13,7 @@
   trainable weights float32, and training uses a gradient scaler. Set it to false for full
   fine-tuning on a larger GPU.
 
-meta-llama/Llama-3.2-1B is a gated model: accept the license on Hugging Face
+meta-llama/Llama-3.2-1B is a gated model, so accept the license on Hugging Face
 and run ``huggingface-cli login`` first.
 """
 
@@ -88,7 +88,7 @@ class LlamaClassifier(BaseModel):
         if self.use_bf16:
             dtype = torch.bfloat16
         elif self.use_fp16_amp and use_lora:
-            # T4: frozen base weights in float16 (half the memory, no per-step casts);
+            # On a T4 the frozen base weights are float16 (half the memory, no per-step casts), and
             # the trainable LoRA and head weights are moved to float32 below.
             dtype = torch.float16
         else:
@@ -157,7 +157,7 @@ class LlamaClassifier(BaseModel):
         return probs
 
     def _train_one(self, texts, y, val_texts, y_val, lr, epochs):
-        """Train one model and return it at its best epoch: (model, val PR-AUC, epoch)."""
+        """Train one model and return (model, val PR-AUC, epoch) at its best epoch."""
         torch = self.torch
         set_seed(self.seed)
         model = self._new_model()
@@ -203,7 +203,7 @@ class LlamaClassifier(BaseModel):
                     optimizer.zero_grad(set_to_none=True)
                     n_accumulated = 0
                 if batch_number % 100 == 0:
-                    log.info("epoch %d: %d/%d conversations, loss %.4f", epoch, n_seen, len(texts),
+                    log.info("epoch %d, %d/%d conversations, loss %.4f", epoch, n_seen, len(texts),
                              np.mean(losses[-100:]))
             val_pr_auc = pr_auc(y_val, self._scores(model, val_texts))
             if self.device == "cuda":

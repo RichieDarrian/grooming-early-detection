@@ -28,7 +28,7 @@ def batch_metrics(x, y, cost) -> dict[str, float]:
 def run_scenario(pool: pd.DataFrame, pi0: float, beta: float, pi: float, kappa: float = 0.0,
                  sigma: float = 0.0, reps: int = 1000, n: int = 1000, seed: int = 0,
                  policies: dict | None = None) -> pd.DataFrame:
-    """``pool``: test conversations with columns y, p (calibrated) and w (prefix words).
+    """``pool`` holds the test conversations with columns y, p (calibrated) and w (prefix words).
 
     Batches depend only on (seed, pi, replication), so the same conversations are
     drawn for every model, capacity, overhead and noise level (common random numbers)."""
@@ -47,7 +47,7 @@ def run_scenario(pool: pd.DataFrame, pi0: float, beta: float, pi: float, kappa: 
                                                 rng.choice(other, n - n_grooming)]))
         y, w = y_all[batch], w_all[batch]
         p = adjust_prevalence(p_all[batch], pi0, pi)
-        if sigma > 0:  # score noise: Gaussian noise with sd sigma on the logit
+        if sigma > 0:  # score noise, Gaussian noise with sd sigma on the logit
             noise_rng = np.random.default_rng([seed, pi_key, rep, 7])
             clipped = np.clip(p, EPS, 1 - EPS)
             logit = np.log(clipped / (1 - clipped))
