@@ -15,6 +15,7 @@ use_lora: true              # false = full fine-tuning (needs ~24+ GB GPU memory
 lora_r: 16
 lora_alpha: 32
 lora_dropout: 0.05
+lora_targets: [q_proj, k_proj, v_proj, o_proj]   # attention projections of every layer
 gradient_checkpointing: true
 max_train_conversations: null   # e.g. 6000 for PAN12 (keeps all positives, samples negatives)
 test_subset_size: null          # e.g. 5000 for PAN12: fixed stratified test subset (saved to data/splits)

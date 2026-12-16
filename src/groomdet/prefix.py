@@ -14,9 +14,9 @@ import pandas as pd
 from .data.schema import Conversation, Message, conversation_words, participants
 
 
-def prefix_length(m: int, rho: float) -> int:
-    # round() guards against floating point noise, e.g. 0.3 * 10 = 3.0000000000000004
-    return max(1, min(m, math.ceil(round(rho * m, 9))))
+def prefix_length(n_messages: int, rho: float) -> int:
+    # round() removes floating point noise first, e.g. 0.3 * 10 = 3.0000000000000004 would give 4
+    return max(1, min(n_messages, math.ceil(round(rho * n_messages, 9))))
 
 
 def prefix_messages(conv: Conversation, rho: float) -> list[Message]:
@@ -26,20 +26,13 @@ def prefix_messages(conv: Conversation, rho: float) -> list[Message]:
 def prefix_table(convs: list[Conversation], rhos: list[float]) -> pd.DataFrame:
     """One row per (conversation, rho) with prefix size and review cost."""
     rows = []
-    for c in convs:
-        n_part_full = len(participants(c.messages))
+    for conv in convs:
+        n_participants_full = len(participants(conv.messages))
         for rho in rhos:
-            msgs = prefix_messages(c, rho)
-            rows.append({
-                "conv_id": c.conv_id,
-                "dataset": c.dataset,
-                "split": c.split,
-                "label": c.label,
-                "rho": rho,
-                "n_messages_full": c.n_messages,
-                "n_messages_prefix": len(msgs),
-                "w_rho": conversation_words(msgs),
-                "n_participants_full": n_part_full,
-                "n_participants_prefix": len(participants(msgs)),
-            })
+            prefix = prefix_messages(conv, rho)
+            rows.append({"conv_id": conv.conv_id, "dataset": conv.dataset, "split": conv.split,
+                         "label": conv.label, "rho": rho, "n_messages_full": conv.n_messages,
+                         "n_messages_prefix": len(prefix), "w_rho": conversation_words(prefix),
+                         "n_participants_full": n_participants_full,
+                         "n_participants_prefix": len(participants(prefix))})
     return pd.DataFrame(rows)

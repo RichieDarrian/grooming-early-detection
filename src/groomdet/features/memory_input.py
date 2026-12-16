@@ -23,7 +23,7 @@ def tfidf_embed(texts: list[str]) -> np.ndarray:
         return np.zeros((len(texts), 1))
 
 
-def _cos(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+def _cosine(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     a = a / (np.linalg.norm(a, axis=1, keepdims=True) + 1e-12)
     b = b / (np.linalg.norm(b, axis=-1, keepdims=True) + 1e-12)
     return a @ b.T
@@ -53,16 +53,17 @@ def select_messages(texts: Sequence[str], token_counts: Sequence[int], budget: i
             return [i]
         recent.append(i)
         used += token_counts[i]
-    earlier = [i for i in range(n) if i not in set(recent)]
+    recent_set = set(recent)
+    earlier = [i for i in range(n) if i not in recent_set]
     if not earlier:
         return sorted(recent)
 
     # 2) earlier messages ranked by similarity to the recent ones
-    emb = (embed_fn or tfidf_embed)(list(texts))
-    centroid = emb[recent].mean(axis=0, keepdims=True)
-    sims = _cos(emb[earlier], centroid).ravel()
+    embeddings = (embed_fn or tfidf_embed)(list(texts))
+    recent_centroid = embeddings[recent].mean(axis=0, keepdims=True)
+    similarity = _cosine(embeddings[earlier], recent_centroid).ravel()
     chosen = list(recent)
-    for j in np.argsort(-sims):
+    for j in np.argsort(-similarity):
         i = earlier[j]
         if used + token_counts[i] <= budget:
             chosen.append(i)

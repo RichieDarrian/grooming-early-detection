@@ -35,7 +35,7 @@ log = get_logger(__name__)
 # ---------------------------------------------------------------------------
 
 class ContrastiveEncoder:
-    def __init__(self, model_name: str = "roberta-base", max_length: int = 64, device: str | None = None):
+    def __init__(self, model_name: str, max_length: int, device: str | None = None):
         import torch
         from transformers import AutoModel, AutoTokenizer
 
@@ -46,78 +46,79 @@ class ContrastiveEncoder:
         self.max_length = max_length
 
     def _encode_batch(self, texts: list[str]):
-        enc = self.tokenizer(texts, padding=True, truncation=True, max_length=self.max_length,
-                             return_tensors="pt").to(self.device)
-        out = self.model(**enc).last_hidden_state[:, 0]  # [CLS] / <s> token, as in SimCSE
-        return out
+        batch = self.tokenizer(texts, padding=True, truncation=True, max_length=self.max_length,
+                               return_tensors="pt").to(self.device)
+        return self.model(**batch).last_hidden_state[:, 0]  # [CLS] / <s> token, as in SimCSE
 
     def train(self, texts: list[str], labels: np.ndarray, *, lr: float, epochs: int, tau: float,
               batch_size: int, seed: int, max_steps: int | None = None) -> list[float]:
         torch = self.torch
         set_seed(seed)
         rng = np.random.default_rng(seed)
-        idx_by_class = {k: np.flatnonzero(labels == k) for k in (0, 1)}
-        if min(len(v) for v in idx_by_class.values()) < 2:
+        messages_of_class = {label: np.flatnonzero(labels == label) for label in (0, 1)}
+        if min(len(indices) for indices in messages_of_class.values()) < 2:
             raise ValueError("Need at least two messages per class to train the encoder")
-        steps_per_epoch = math.ceil(len(texts) / batch_size)
-        total = steps_per_epoch * epochs if max_steps is None else min(max_steps, steps_per_epoch * epochs)
-        opt = torch.optim.AdamW(self.model.parameters(), lr=lr, weight_decay=0.01)
-        sched = torch.optim.lr_scheduler.LambdaLR(
-            opt, lambda s: min(1.0, (s + 1) / max(1, int(0.1 * total))) * max(0.0, (total - s) / total))
+        n_steps = math.ceil(len(texts) / batch_size) * epochs
+        if max_steps is not None:
+            n_steps = min(max_steps, n_steps)
+        warmup_steps = max(1, int(0.1 * n_steps))
+        optimizer = torch.optim.AdamW(self.model.parameters(), lr=lr)
+        # Linear warm-up over the first 10% of the steps, then linear decay to zero
+        scheduler = torch.optim.lr_scheduler.LambdaLR(
+            optimizer, lambda step: min(1.0, (step + 1) / warmup_steps) * max(0.0, (n_steps - step) / n_steps))
         use_amp = self.device == "cuda"
         scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
         self.model.train()
         losses = []
-        half = batch_size // 2
-        for step in range(total):
+        for step in range(n_steps):
             # Class-balanced batch: half grooming, half non-grooming anchors
-            anchors = np.concatenate([rng.choice(idx_by_class[k], half) for k in (0, 1)])
-            positives = np.array([self._other_same_class(a, labels, idx_by_class, rng) for a in anchors])
+            anchors = np.concatenate([rng.choice(messages_of_class[label], batch_size // 2) for label in (0, 1)])
+            positives = np.array([self._other_same_class(anchor, labels, messages_of_class, rng)
+                                  for anchor in anchors])
             with torch.autocast(device_type="cuda", dtype=torch.float16, enabled=use_amp):
-                h = self._encode_batch([texts[i] for i in anchors])
-                hp = self._encode_batch([texts[i] for i in positives])
-                h = torch.nn.functional.normalize(h.float(), dim=-1)
-                hp = torch.nn.functional.normalize(hp.float(), dim=-1)
-                logits = h @ hp.T / tau                                    # SimCSE logits
-                loss = torch.nn.functional.cross_entropy(
-                    logits, torch.arange(len(anchors), device=self.device))
-            opt.zero_grad(set_to_none=True)
+                anchor_emb = torch.nn.functional.normalize(
+                    self._encode_batch([texts[i] for i in anchors]).float(), dim=-1)
+                positive_emb = torch.nn.functional.normalize(
+                    self._encode_batch([texts[i] for i in positives]).float(), dim=-1)
+                logits = anchor_emb @ positive_emb.T / tau  # the diagonal holds the true pairs
+                loss = torch.nn.functional.cross_entropy(logits, torch.arange(len(anchors), device=self.device))
+            optimizer.zero_grad(set_to_none=True)
             scaler.scale(loss).backward()
-            scaler.unscale_(opt)
+            scaler.unscale_(optimizer)
             torch.nn.utils.clip_grad_norm_(self.model.parameters(), 1.0)
-            scaler.step(opt)
+            scaler.step(optimizer)
             scaler.update()
-            sched.step()
+            scheduler.step()
             losses.append(loss.item())
-            if (step + 1) % 200 == 0 or step == total - 1:
-                log.info("encoder step %d/%d loss %.4f", step + 1, total, np.mean(losses[-200:]))
+            if (step + 1) % 200 == 0 or step == n_steps - 1:
+                log.info("encoder step %d/%d loss %.4f", step + 1, n_steps, np.mean(losses[-200:]))
         self.model.eval()
         return losses
 
     @staticmethod
-    def _other_same_class(a, labels, idx_by_class, rng):
-        pool = idx_by_class[labels[a]]
+    def _other_same_class(anchor, labels, messages_of_class, rng):
+        """A random other message of the anchor's class (the anchor itself after 5 misses)."""
+        candidates = messages_of_class[labels[anchor]]
         for _ in range(5):
-            p = rng.choice(pool)
-            if p != a:
-                return p
-        return a
+            positive = rng.choice(candidates)
+            if positive != anchor:
+                return positive
+        return anchor
 
-    def embed(self, texts: list[str], batch_size: int = 256) -> np.ndarray:
+    def embed(self, texts: list[str], batch_size: int) -> np.ndarray:
         torch = self.torch
         self.model.eval()
-        out = []
-        # Sort by length to reduce padding
-        order = np.argsort([len(t) for t in texts])
+        batches = []
+        by_length = np.argsort([len(text) for text in texts])  # similar lengths per batch, less padding
         with torch.no_grad(), torch.autocast(device_type="cuda", dtype=torch.float16,
                                              enabled=self.device == "cuda"):
-            for i in range(0, len(texts), batch_size):
-                batch = [texts[j] for j in order[i:i + batch_size]]
-                out.append(self._encode_batch(batch).float().cpu().numpy())
-        emb = np.concatenate(out) if out else np.zeros((0, self.model.config.hidden_size))
-        result = np.empty_like(emb)
-        result[order] = emb
-        return result
+            for start in range(0, len(texts), batch_size):
+                batch = [texts[i] for i in by_length[start:start + batch_size]]
+                batches.append(self._encode_batch(batch).float().cpu().numpy())
+        sorted_emb = np.concatenate(batches) if batches else np.zeros((0, self.model.config.hidden_size))
+        embeddings = np.empty_like(sorted_emb)
+        embeddings[by_length] = sorted_emb  # back to the input order
+        return embeddings
 
     def save(self, path: str | Path) -> None:
         Path(path).mkdir(parents=True, exist_ok=True)
@@ -126,7 +127,7 @@ class ContrastiveEncoder:
 
 
 def pooled_embeddings(encoder: ContrastiveEncoder, convs: list[Conversation], rhos: list[float],
-                      batch_size: int = 256, chunk_messages: int = 50_000) -> dict[float, np.ndarray]:
+                      batch_size: int, chunk_messages: int) -> dict[float, np.ndarray]:
     """Mean + max pooled message embeddings for every prefix proportion at once.
 
     Every message is encoded only once; prefixes reuse the same embeddings.
@@ -135,27 +136,29 @@ def pooled_embeddings(encoder: ContrastiveEncoder, convs: list[Conversation], rh
     Peak memory therefore depends on the chunk size, not on the size of the set.
     """
     dim = encoder.model.config.hidden_size
-    out = {rho: np.zeros((len(convs), 2 * dim), dtype=np.float32) for rho in rhos}
-    n, i = len(convs), 0
-    while i < n:
-        # take whole conversations until the chunk is full (always at least one)
-        j, count = i, 0
-        while j < n and (j == i or count + convs[j].n_messages <= chunk_messages):
-            count += convs[j].n_messages
-            j += 1
-        texts = [m.text for c in convs[i:j] for m in c.messages]
-        emb = encoder.embed(texts, batch_size) if texts else np.zeros((0, dim), dtype=np.float32)
-        start = 0
-        for idx in range(i, j):
-            c = convs[idx]
-            e = emb[start:start + c.n_messages]
-            start += c.n_messages
+    pooled = {rho: np.zeros((len(convs), 2 * dim), dtype=np.float32) for rho in rhos}
+    chunk_start = 0
+    while chunk_start < len(convs):
+        # Take whole conversations until the chunk is full (always at least one)
+        chunk_end, n_chunk_messages = chunk_start, 0
+        while chunk_end < len(convs) and (chunk_end == chunk_start
+                                          or n_chunk_messages + convs[chunk_end].n_messages <= chunk_messages):
+            n_chunk_messages += convs[chunk_end].n_messages
+            chunk_end += 1
+        texts = [msg.text for conv in convs[chunk_start:chunk_end] for msg in conv.messages]
+        message_emb = encoder.embed(texts, batch_size) if texts else np.zeros((0, dim), dtype=np.float32)
+        first_message = 0
+        for conv_index in range(chunk_start, chunk_end):
+            conv = convs[conv_index]
+            conv_emb = message_emb[first_message:first_message + conv.n_messages]
+            first_message += conv.n_messages
             for rho in rhos:
-                k = prefix_length(c.n_messages, rho)
-                out[rho][idx] = np.concatenate([e[:k].mean(axis=0), e[:k].max(axis=0)])
-        del emb, texts
-        i = j
-    return out
+                n_prefix = prefix_length(conv.n_messages, rho)
+                pooled[rho][conv_index] = np.concatenate([conv_emb[:n_prefix].mean(axis=0),
+                                                          conv_emb[:n_prefix].max(axis=0)])
+        del message_emb, texts
+        chunk_start = chunk_end
+    return pooled
 
 
 # ---------------------------------------------------------------------------
@@ -172,86 +175,93 @@ class ContrastiveSVM(BaseModel):
 
     # --- encoder -----------------------------------------------------------
     def _training_messages(self, train: list[Conversation], rho: float):
+        """Every non-empty prefix message with the label of its conversation, at most
+        ``max_messages_per_class`` per class (a random sample, so the encoder fits in time)."""
         texts, labels = [], []
-        for c in train:
-            for m in prefix_messages(c, rho):
-                if m.text.strip():
-                    texts.append(m.text)
-                    labels.append(c.label)
+        for conv in train:
+            for msg in prefix_messages(conv, rho):
+                if msg.text.strip():
+                    texts.append(msg.text)
+                    labels.append(conv.label)
         labels = np.array(labels)
-        cap = self.cfg.get("max_messages_per_class")
+        cap = self.cfg["max_messages_per_class"]
         if cap:
             rng = np.random.default_rng(self.seed)
             keep = np.concatenate([
-                rng.choice(np.flatnonzero(labels == k), min(cap, (labels == k).sum()), replace=False)
-                for k in (0, 1)])
+                rng.choice(np.flatnonzero(labels == label), min(cap, (labels == label).sum()), replace=False)
+                for label in (0, 1)])
             texts, labels = [texts[i] for i in keep], labels[keep]
         return texts, labels
 
     def _new_encoder(self, path: str | None = None) -> ContrastiveEncoder:
-        return ContrastiveEncoder(path or self.cfg.get("encoder", "roberta-base"), self.cfg.get("max_length", 64))
+        return ContrastiveEncoder(path or self.cfg["encoder"], self.cfg["max_length"])
 
     def _train_encoder(self, train, rho_train, lr, epochs) -> ContrastiveEncoder:
         texts, labels = self._training_messages(train, rho_train)
         log.info("Training encoder on %d messages (%d grooming), lr=%g, epochs=%d",
                  len(texts), int(labels.sum()), lr, epochs)
-        enc = self._new_encoder()
-        enc.train(texts, labels, lr=lr, epochs=epochs, tau=self.cfg.get("tau", 0.05),
-                  batch_size=self.cfg.get("batch_size", 64), seed=self.seed,
-                  max_steps=self.cfg.get("max_steps"))
-        return enc
+        encoder = self._new_encoder()
+        encoder.train(texts, labels, lr=lr, epochs=epochs, tau=self.cfg["tau"], batch_size=self.cfg["batch_size"],
+                      seed=self.seed, max_steps=self.cfg["max_steps"])
+        return encoder
 
     def embeddings(self, convs: list[Conversation], rho: float) -> np.ndarray:
-        """Pooled embeddings with an in-memory cache keyed by the conversation set."""
-        key = (hash(tuple(c.conv_id for c in convs)), rho)
-        if key not in self._cache:
-            rhos = sorted({rho, *self.cfg.get("cache_rhos", [])})
-            pooled = pooled_embeddings(self.encoder, convs, rhos, self.cfg.get("embed_batch_size", 256),
-                                       self.cfg.get("embed_chunk_messages", 50_000))
-            for r, arr in pooled.items():
-                self._cache[(key[0], r)] = arr
-        return self._cache[key]
+        """Pooled embeddings with an in-memory cache keyed by the conversation set. All
+        ``cache_rhos`` are pooled in the same pass, so the "same" regime encodes only once."""
+        conv_set = hash(tuple(conv.conv_id for conv in convs))
+        if (conv_set, rho) not in self._cache:
+            rhos = sorted({rho, *self.cfg["cache_rhos"]})
+            pooled = pooled_embeddings(self.encoder, convs, rhos, self.cfg["embed_batch_size"],
+                                       self.cfg["embed_chunk_messages"])
+            for pooled_rho, pooled_emb in pooled.items():
+                self._cache[(conv_set, pooled_rho)] = pooled_emb
+        return self._cache[(conv_set, rho)]
 
     # --- classifier --------------------------------------------------------
     def _features(self, convs, rho):
         return self.embeddings(convs, rho)
 
-    def _fit_svm(self, Xtr, ytr, Xva, yva):
+    def _fit_svm(self, X_train, y_train, X_val, y_val):
+        """Fit one SVM per C and keep the one with the best validation PR-AUC.
+        Returns (validation PR-AUC, C, fitted pipeline)."""
         best = (-1.0, None, None)
-        for C in self.cfg.get("svm_C", [0.1, 1, 10]):
+        for C in self.cfg["svm_C"]:
+            # Median imputer: a prefix without a valid time has NaN start time (M2).
+            # class_weight="balanced" because grooming is the minority class.
+            # max_iter raised from 1000, which does not converge on 1,536 standardized features.
             clf = make_pipeline(SimpleImputer(strategy="median"), StandardScaler(),
                                 LinearSVC(C=C, class_weight="balanced", dual="auto", max_iter=20000,
                                           random_state=self.seed))
-            clf.fit(Xtr, ytr)
-            score = pr_auc(yva, clf.decision_function(Xva))
-            log.info("  SVM C=%g val PR-AUC=%.4f", C, score)
-            if score > best[0] or best[1] is None:
-                best = (score, C, clf)
+            clf.fit(X_train, y_train)
+            val_pr_auc = pr_auc(y_val, clf.decision_function(X_val))
+            log.info("  SVM C=%g val PR-AUC=%.4f", C, val_pr_auc)
+            if val_pr_auc > best[0] or best[1] is None:
+                best = (val_pr_auc, C, clf)
         return best
 
     def fit(self, train, val, rho_train):
-        ytr = np.array([c.label for c in train])
-        yva = np.array([c.label for c in val])
-        grid = ([(lr, ep) for lr in self.cfg.get("lr", [1e-5, 2e-5]) for ep in self.cfg.get("epochs", [1, 2, 3])]
-                if self.cfg.get("tune_encoder", False)
-                else [(self.cfg.get("default_lr", 2e-5), self.cfg.get("default_epochs", 1))])
+        y_train = np.array([conv.label for conv in train])
+        y_val = np.array([conv.label for conv in val])
+        encoder_grid = ([(lr, epochs) for lr in self.cfg["lr"] for epochs in self.cfg["epochs"]]
+                        if self.cfg["tune_encoder"] else [(self.cfg["default_lr"], self.cfg["default_epochs"])])
         best = None
-        for lr, ep in grid:
-            self.encoder, self._cache = self._train_encoder(train, rho_train, lr, ep), {}
-            val_score, C, clf = self._fit_svm(self._features(train, rho_train), ytr,
-                                              self._features(val, rho_train), yva)
-            if best is None or val_score > best[0]:
-                best = (val_score, lr, ep, C, clf, self.encoder, dict(self._cache))
-        val_score, lr, ep, C, self.clf, self.encoder, self._cache = best
-        self.selected = {"lr": lr, "epochs": ep, "C": C, "val_pr_auc": val_score}
+        for lr, epochs in encoder_grid:
+            self.encoder, self._cache = self._train_encoder(train, rho_train, lr, epochs), {}
+            val_pr_auc, C, clf = self._fit_svm(self._features(train, rho_train), y_train,
+                                               self._features(val, rho_train), y_val)
+            if best is None or val_pr_auc > best[0]:
+                best = (val_pr_auc, lr, epochs, C, clf, self.encoder, dict(self._cache))
+        val_pr_auc, lr, epochs, C, self.clf, self.encoder, self._cache = best
+        self.selected = {"lr": lr, "epochs": epochs, "C": C, "val_pr_auc": val_pr_auc}
         if self.workdir:
             self.encoder.save(Path(self.workdir) / "encoder")
 
     def predict(self, convs, rho):
-        X = self._features(convs, rho)
-        # Score in slices: the scaler inside the pipeline makes a float64 copy of X,
+        features = self._features(convs, rho)
+        # Score in slices: the scaler inside the pipeline makes a float64 copy of the features,
         # which for the full PAN12 test set would double the memory in one go.
-        step = self.cfg.get("predict_chunk", 20_000)
-        s = (np.concatenate([self.clf.decision_function(X[i:i + step]) for i in range(0, len(X), step)])
-             if len(X) else np.zeros(0))
-        return s, (s > 0).astype(int)
+        step = self.cfg["predict_chunk"]
+        score = (np.concatenate([self.clf.decision_function(features[i:i + step])
+                                 for i in range(0, len(features), step)])
+                 if len(features) else np.zeros(0))
+        return score, (score > 0).astype(int)  # the SVM decides at the margin, 0

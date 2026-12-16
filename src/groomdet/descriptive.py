@@ -35,93 +35,83 @@ ROLE_RE = re.compile(r"\[(?:[A-Z]|P\d+)\]")
 def conversation_stats(convs: list[Conversation]) -> pd.DataFrame:
     """One row per conversation with the structural statistics used below."""
     rows = []
-    for c in convs:
-        counts = Counter(m.author for m in c.messages)
-        words = Counter()
-        for m in c.messages:
-            words[m.author] += len(m.text.split())
-        n_part = len(participants(c.messages))
-        total_msgs = max(1, c.n_messages)
-        top_share = max(counts.values()) / total_msgs if counts else np.nan
-        # Turn-taking balance: 1 = perfectly even, 0 = one person sends everything
-        if n_part > 1:
-            shares = np.array(list(counts.values())) / total_msgs
-            entropy = -(shares * np.log(shares)).sum() / np.log(n_part)
+    for conv in convs:
+        messages_per_author = Counter(msg.author for msg in conv.messages)
+        n_participants = len(participants(conv.messages))
+        n_messages = max(1, conv.n_messages)
+        top_sender_share = max(messages_per_author.values()) / n_messages if messages_per_author else np.nan
+        # Turn-taking balance: normalized entropy, 1 = perfectly even, 0 = one person sends everything
+        if n_participants > 1:
+            shares = np.array(list(messages_per_author.values())) / n_messages
+            turn_balance = -(shares * np.log(shares)).sum() / np.log(n_participants)
         else:
-            entropy = 0.0
-        switches = sum(a.author != b.author for a, b in zip(c.messages, c.messages[1:]))
-        rows.append({
-            "conv_id": c.conv_id,
-            "dataset": c.dataset,
-            "source": c.source,
-            "split": c.split,
-            "label": c.label,
-            "class": CLASS_NAMES[c.label],
-            "n_messages": c.n_messages,
-            "n_words": conversation_words(c.messages),
-            "n_participants": n_part,
-            "top_sender_share": top_share,
-            "turn_balance": entropy,
-            "speaker_switch_rate": switches / max(1, c.n_messages - 1),
-        })
+            turn_balance = 0.0
+        n_switches = sum(msg.author != next_msg.author for msg, next_msg in zip(conv.messages, conv.messages[1:]))
+        rows.append({"conv_id": conv.conv_id, "dataset": conv.dataset, "source": conv.source, "split": conv.split,
+                     "label": conv.label, "class": CLASS_NAMES[conv.label], "n_messages": conv.n_messages,
+                     "n_words": conversation_words(conv.messages), "n_participants": n_participants,
+                     "top_sender_share": top_sender_share, "turn_balance": turn_balance,
+                     "speaker_switch_rate": n_switches / max(1, conv.n_messages - 1)})
     return pd.DataFrame(rows)
 
 
 # (i) ---------------------------------------------------------------------------
 
 def label_distribution(stats: pd.DataFrame) -> pd.DataFrame:
+    """Conversations, grooming count, and prevalence per source plus an ALL row per group."""
     group = ["dataset", "split"] if stats["split"].notna().any() else ["dataset"]
-    out = (stats.groupby(group + ["source"], dropna=False)["label"]
-           .agg(conversations="size", positive="sum").reset_index())
+    per_source = (stats.groupby(group + ["source"], dropna=False)["label"]
+                  .agg(conversations="size", positive="sum").reset_index())
     total = (stats.groupby(group, dropna=False)["label"]
              .agg(conversations="size", positive="sum").reset_index())
     total["source"] = "ALL"
-    out = pd.concat([out, total], ignore_index=True)
-    out["prevalence_pct"] = 100 * out["positive"] / out["conversations"]
-    return out.sort_values(group + ["source"]).reset_index(drop=True)
+    labels = pd.concat([per_source, total], ignore_index=True)
+    labels["prevalence_pct"] = 100 * labels["positive"] / labels["conversations"]
+    return labels.sort_values(group + ["source"]).reset_index(drop=True)
 
 
 # (ii) and (iii) ----------------------------------------------------------------
 
 def per_class_summary(stats: pd.DataFrame, columns: list[str]) -> pd.DataFrame:
     rows = []
-    for (ds, cls), g in stats.groupby(["dataset", "class"]):
+    for (dataset, class_name), group in stats.groupby(["dataset", "class"]):
         for col in columns:
-            x = g[col].dropna()
-            rows.append({
-                "dataset": ds, "class": cls, "variable": col, "n": len(x),
-                "mean": x.mean(), "median": x.median(),
-                "q1": x.quantile(0.25), "q3": x.quantile(0.75), "iqr": x.quantile(0.75) - x.quantile(0.25),
-                "min": x.min(), "max": x.max(),
-            })
+            values = group[col].dropna()
+            rows.append({"dataset": dataset, "class": class_name, "variable": col, "n": len(values),
+                         "mean": values.mean(), "median": values.median(),
+                         "q1": values.quantile(0.25), "q3": values.quantile(0.75),
+                         "iqr": values.quantile(0.75) - values.quantile(0.25),
+                         "min": values.min(), "max": values.max()})
     return pd.DataFrame(rows)
 
 
 def participant_distribution(stats: pd.DataFrame) -> pd.DataFrame:
-    s = stats.assign(participants=stats["n_participants"].clip(upper=5).astype(int).astype(str)
-                     .replace({"5": "5+"}))
-    tab = (s.groupby(["dataset", "class", "participants"]).size()
-           .rename("conversations").reset_index())
-    tab["pct_of_class"] = 100 * tab["conversations"] / tab.groupby(["dataset", "class"])["conversations"].transform("sum")
-    return tab
+    """Share of each class with 1, 2, 3, 4, or 5+ participants."""
+    binned = stats.assign(participants=stats["n_participants"].clip(upper=5).astype(int).astype(str)
+                          .replace({"5": "5+"}))
+    table = (binned.groupby(["dataset", "class", "participants"]).size()
+             .rename("conversations").reset_index())
+    class_total = table.groupby(["dataset", "class"])["conversations"].transform("sum")
+    table["pct_of_class"] = 100 * table["conversations"] / class_total
+    return table
 
 
 def length_filter_candidates(stats: pd.DataFrame, thresholds=(1, 2, 3, 4, 5, 6, 8, 10, 15, 20)) -> pd.DataFrame:
     """How many conversations (per class) each minimum-length threshold would remove."""
     rows = []
-    for ds, g in stats.groupby("dataset"):
-        for t in thresholds:
-            removed = g[g["n_messages"] < t]
-            kept = g[g["n_messages"] >= t]
-            rows.append({
-                "dataset": ds, "min_messages": t,
-                "removed": len(removed), "removed_pct": 100 * len(removed) / len(g),
-                "removed_positive": int(removed["label"].sum()),
-                "removed_positive_pct": 100 * removed["label"].sum() / max(1, g["label"].sum()),
-                "kept": len(kept), "kept_prevalence_pct": 100 * kept["label"].mean() if len(kept) else np.nan,
-                # with t messages, do the 10% / 30% / 50% prefixes differ in size?
-                "distinct_prefix_sizes_at_min": len({max(1, int(np.ceil(round(r * t, 9)))) for r in (0.1, 0.3, 0.5)}),
-            })
+    for dataset, group in stats.groupby("dataset"):
+        for min_messages in thresholds:
+            removed = group[group["n_messages"] < min_messages]
+            kept = group[group["n_messages"] >= min_messages]
+            # With min_messages messages, do the 10% / 30% / 50% prefixes still differ in size?
+            prefix_sizes = {max(1, int(np.ceil(round(rho * min_messages, 9)))) for rho in (0.1, 0.3, 0.5)}
+            rows.append({"dataset": dataset, "min_messages": min_messages,
+                         "removed": len(removed), "removed_pct": 100 * len(removed) / len(group),
+                         "removed_positive": int(removed["label"].sum()),
+                         "removed_positive_pct": 100 * removed["label"].sum() / max(1, group["label"].sum()),
+                         "kept": len(kept),
+                         "kept_prevalence_pct": 100 * kept["label"].mean() if len(kept) else np.nan,
+                         "distinct_prefix_sizes_at_min": len(prefix_sizes)})
     return pd.DataFrame(rows)
 
 
@@ -136,27 +126,26 @@ def distinctive_terms(convs: list[Conversation], top_k: int = 30, max_features: 
     """
     if not convs:
         return pd.DataFrame()
-    docs = [ROLE_RE.sub(" ", conversation_text(c.messages, with_roles=False)) for c in convs]
-    y = np.array([c.label for c in convs])
-    if y.min() == y.max():
+    docs = [ROLE_RE.sub(" ", conversation_text(conv.messages, with_roles=False)) for conv in convs]
+    labels = np.array([conv.label for conv in convs])
+    if labels.min() == labels.max():
         return pd.DataFrame()
-    vec = TfidfVectorizer(min_df=5 if len(docs) > 1000 else 2, max_features=max_features,
-                          token_pattern=r"(?u)<\w+>|\b\w\w+\b", sublinear_tf=True)
-    X = vec.fit_transform(docs)
-    vocab = np.array(vec.get_feature_names_out())
-    mean_pos = np.asarray(X[y == 1].mean(axis=0)).ravel()
-    mean_neg = np.asarray(X[y == 0].mean(axis=0)).ravel()
+    # min_df drops rare typos and names; the token pattern keeps placeholders such as <url>
+    vectorizer = TfidfVectorizer(min_df=5 if len(docs) > 1000 else 2, max_features=max_features,
+                                 token_pattern=r"(?u)<\w+>|\b\w\w+\b", sublinear_tf=True)
+    tfidf = vectorizer.fit_transform(docs)
+    vocab = np.array(vectorizer.get_feature_names_out())
+    mean_grooming = np.asarray(tfidf[labels == 1].mean(axis=0)).ravel()
+    mean_other = np.asarray(tfidf[labels == 0].mean(axis=0)).ravel()
     rows = []
-    for label, diff in ((1, mean_pos - mean_neg), (0, mean_neg - mean_pos)):
-        for rank, idx in enumerate(np.argsort(-diff)[:top_k], 1):
-            term = vocab[idx]
-            rows.append({
-                "dataset": convs[0].dataset, "class": CLASS_NAMES[label], "rank": rank, "term": term,
-                "mean_tfidf_class": (mean_pos if label else mean_neg)[idx],
-                "mean_tfidf_other": (mean_neg if label else mean_pos)[idx],
-                "difference": diff[idx],
-                "possible_leak": term in leak_terms or term.startswith("<"),
-            })
+    for label, difference in ((1, mean_grooming - mean_other), (0, mean_other - mean_grooming)):
+        for rank, term_index in enumerate(np.argsort(-difference)[:top_k], 1):
+            term = vocab[term_index]
+            rows.append({"dataset": convs[0].dataset, "class": CLASS_NAMES[label], "rank": rank, "term": term,
+                         "mean_tfidf_class": (mean_grooming if label else mean_other)[term_index],
+                         "mean_tfidf_other": (mean_other if label else mean_grooming)[term_index],
+                         "difference": difference[term_index],
+                         "possible_leak": term in leak_terms or term.startswith("<")})
     return pd.DataFrame(rows)
 
 
@@ -164,31 +153,32 @@ def distinctive_terms(convs: list[Conversation], top_k: int = 30, max_features: 
 
 def plot_length(stats: pd.DataFrame, out_dir: Path) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
-    for ds, g in stats.groupby("dataset"):
+    for dataset, group in stats.groupby("dataset"):
         fig, axes = plt.subplots(2, 2, figsize=(11, 7))
-        for col, (ax_h, ax_b) in zip(("n_messages", "n_words"), (axes[:, 0], axes[:, 1])):
-            data = [g.loc[g["label"] == k, col].clip(lower=1) for k in (0, 1)]
-            bins = np.logspace(0, np.log10(max(2, g[col].max())), 40)
-            for d, k in zip(data, (0, 1)):
-                ax_h.hist(d, bins=bins, alpha=0.6, density=True, label=CLASS_NAMES[k])
-            ax_h.set_xscale("log")
-            ax_h.set_title(f"{ds.upper()}: {col.replace('n_', '')} per conversation")
-            ax_h.set_ylabel("density")
-            ax_h.legend()
-            ax_b.boxplot(data, tick_labels=[CLASS_NAMES[0], CLASS_NAMES[1]], showfliers=False)
-            ax_b.set_yscale("log")
-            ax_b.set_ylabel(col.replace("n_", "").replace("_", " "))
+        for col, (ax_hist, ax_box) in zip(("n_messages", "n_words"), (axes[:, 0], axes[:, 1])):
+            length_per_class = [group.loc[group["label"] == label, col].clip(lower=1) for label in (0, 1)]
+            # Log bins, because lengths span several orders of magnitude
+            bins = np.logspace(0, np.log10(max(2, group[col].max())), 40)
+            for lengths, label in zip(length_per_class, (0, 1)):
+                ax_hist.hist(lengths, bins=bins, alpha=0.6, density=True, label=CLASS_NAMES[label])
+            ax_hist.set_xscale("log")
+            ax_hist.set_title(f"{dataset.upper()}: {col.replace('n_', '')} per conversation")
+            ax_hist.set_ylabel("density")
+            ax_hist.legend()
+            ax_box.boxplot(length_per_class, tick_labels=[CLASS_NAMES[0], CLASS_NAMES[1]], showfliers=False)
+            ax_box.set_yscale("log")
+            ax_box.set_ylabel(col.replace("n_", "").replace("_", " "))
         fig.tight_layout()
-        fig.savefig(out_dir / f"length_{ds}.png", dpi=300)
+        fig.savefig(out_dir / f"length_{dataset}.png", dpi=300)
         plt.close(fig)
 
 
-def plot_participants(part: pd.DataFrame, out_dir: Path) -> None:
-    for ds, g in part.groupby("dataset"):
-        pivot = g.pivot(index="participants", columns="class", values="pct_of_class").fillna(0)
-        ax = pivot.plot(kind="bar", figsize=(6, 4), rot=0)
+def plot_participants(participant_table: pd.DataFrame, out_dir: Path) -> None:
+    for dataset, group in participant_table.groupby("dataset"):
+        pct = group.pivot(index="participants", columns="class", values="pct_of_class").fillna(0)
+        ax = pct.plot(kind="bar", figsize=(6, 4), rot=0)
         ax.set_ylabel("% of conversations in class")
-        ax.set_title(f"{ds.upper()}: participants per conversation")
+        ax.set_title(f"{dataset.upper()}: participants per conversation")
         plt.tight_layout()
-        plt.savefig(out_dir / f"participants_{ds}.png", dpi=300)
+        plt.savefig(out_dir / f"participants_{dataset}.png", dpi=300)
         plt.close()

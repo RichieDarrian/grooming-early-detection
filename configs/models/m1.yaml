@@ -2,7 +2,7 @@
 seeds: [0, 1, 2]
 encoder: roberta-base
 max_length: 64              # tokens per message
-tau: 0.05
+tau: 0.05                   # SimCSE temperature (Gao et al., 2021)
 batch_size: 64              # half grooming, half non-grooming anchors
 # Hyperparameter grid. With tune_encoder: true every (lr, epochs) pair trains
 # its own encoder (expensive). Recommended: tune once on rho = 1.0, seed 0,
@@ -16,4 +16,6 @@ svm_C: [0.1, 1, 10]
 max_messages_per_class: 100000   # cap on training messages per class (null = all)
 max_steps: null                  # set a small number for quick tests
 embed_batch_size: 256
+embed_chunk_messages: 50000      # messages encoded at once, bounds peak RAM on the full PAN12 set
+predict_chunk: 20000             # conversations scored at once by the SVM, same reason
 cache_rhos: [0.1, 0.3, 0.5, 1.0] # pooled embeddings for all rhos in one pass

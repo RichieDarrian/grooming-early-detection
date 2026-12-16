@@ -21,6 +21,7 @@ log = get_logger(__name__)
 
 
 def length_filter(convs: list[Conversation], min_messages: int) -> tuple[list[Conversation], dict]:
+    """Drop conversations with fewer than ``min_messages`` messages, too short to judge early."""
     kept = [c for c in convs if c.n_messages >= min_messages]
     removed = [c for c in convs if c.n_messages < min_messages]
     report = {
@@ -36,11 +37,12 @@ def length_filter(convs: list[Conversation], min_messages: int) -> tuple[list[Co
 
 
 def assign_splits(convs: list[Conversation], cfg: dict) -> list[Conversation]:
+    """Label every conversation of one dataset as train, val, or test (stratified by label)."""
     if not convs:
         return convs
     dataset = convs[0].dataset
     seed = cfg.get("seed", 42)
-    scfg = cfg.get("split", {})
+    split_cfg = cfg.get("split", {})
     ids = [c.conv_id for c in convs]
     labels = [c.label for c in convs]
     split_of: dict[str, str] = {}
@@ -48,25 +50,25 @@ def assign_splits(convs: list[Conversation], cfg: dict) -> list[Conversation]:
     if dataset == "pan12":
         train = [c for c in convs if c.official_split == "train"]
         test = [c for c in convs if c.official_split == "test"]
-        tr_ids, va_ids = train_test_split(
+        train_ids, val_ids = train_test_split(
             [c.conv_id for c in train],
-            test_size=scfg.get("pan12_val_fraction", 0.15),
+            test_size=split_cfg.get("pan12_val_fraction", 0.15),
             stratify=[c.label for c in train],
             random_state=seed,
         )
-        split_of.update({i: "train" for i in tr_ids})
-        split_of.update({i: "val" for i in va_ids})
+        split_of.update({conv_id: "train" for conv_id in train_ids})
+        split_of.update({conv_id: "val" for conv_id in val_ids})
         split_of.update({c.conv_id: "test" for c in test})
-    else:
-        test_size = scfg.get("pjzc_test", 0.15)
-        val_size = scfg.get("pjzc_val", 0.15)
-        rest_ids, te_ids, rest_y, _ = train_test_split(
+    else:  # PJZC has no official split: cut off the test set first, then validation from the rest
+        test_size = split_cfg.get("pjzc_test", 0.15)
+        val_size = split_cfg.get("pjzc_val", 0.15)
+        rest_ids, test_ids, rest_labels, _ = train_test_split(
             ids, labels, test_size=test_size, stratify=labels, random_state=seed)
-        tr_ids, va_ids = train_test_split(
-            rest_ids, test_size=val_size / (1 - test_size), stratify=rest_y, random_state=seed)
-        split_of.update({i: "train" for i in tr_ids})
-        split_of.update({i: "val" for i in va_ids})
-        split_of.update({i: "test" for i in te_ids})
+        train_ids, val_ids = train_test_split(
+            rest_ids, test_size=val_size / (1 - test_size), stratify=rest_labels, random_state=seed)
+        split_of.update({conv_id: "train" for conv_id in train_ids})
+        split_of.update({conv_id: "val" for conv_id in val_ids})
+        split_of.update({conv_id: "test" for conv_id in test_ids})
 
     return [replace(c, split=split_of[c.conv_id]) for c in convs]
 
@@ -74,16 +76,16 @@ def assign_splits(convs: list[Conversation], cfg: dict) -> list[Conversation]:
 def save_split_file(convs: list[Conversation], path: str | Path) -> None:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    df = pd.DataFrame({"conv_id": [c.conv_id for c in convs],
+    split_table = pd.DataFrame({"conv_id": [c.conv_id for c in convs],
                        "label": [c.label for c in convs],
                        "split": [c.split for c in convs]})
-    df.sort_values("conv_id").to_csv(path, index=False)
+    split_table.sort_values("conv_id").to_csv(path, index=False)
 
 
 def apply_split_file(convs: list[Conversation], path: str | Path) -> list[Conversation]:
     """Reuse an existing split file instead of re-splitting."""
-    df = pd.read_csv(path)
-    split_of = dict(zip(df.conv_id, df.split))
+    split_table = pd.read_csv(path)
+    split_of = dict(zip(split_table.conv_id, split_table.split))
     missing = [c.conv_id for c in convs if c.conv_id not in split_of]
     if missing:
         raise ValueError(f"{len(missing)} conversations are not in {path}; delete it to re-split")

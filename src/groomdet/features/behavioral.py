@@ -25,32 +25,35 @@ SHORTCUT_FEATURES = ["start_time", "n_participants"]
 
 
 def start_time_fraction(messages: list[Message]) -> float:
-    for m in messages:
-        t = parse_minutes(m.time)
-        if t is not None:
-            return t / 1440.0
+    """Time of the first message with a valid time stamp, 0 = midnight, 0.5 = noon."""
+    for msg in messages:
+        minutes = parse_minutes(msg.time)
+        if minutes is not None:
+            return minutes / 1440.0
     return np.nan
 
 
 def word_shares(messages: list[Message], k: int = 5) -> np.ndarray:
-    words = Counter()
-    for m in messages:
-        words[m.author] += len(m.text.split())
-    total = sum(words.values())
-    shares = sorted((v / total for v in words.values()), reverse=True) if total else []
-    out = np.zeros(k)
-    out[: min(k, len(shares))] = shares[:k]
-    return out
+    """Share of all words per author, largest first, padded with zeros to ``k`` authors."""
+    words_per_author = Counter()
+    for msg in messages:
+        words_per_author[msg.author] += len(msg.text.split())
+    total = sum(words_per_author.values())
+    shares = sorted((n / total for n in words_per_author.values()), reverse=True) if total else []
+    top_shares = np.zeros(k)
+    top_shares[: min(k, len(shares))] = shares[:k]
+    return top_shares
 
 
 def behavioral_features(messages: list[Message]) -> np.ndarray:
-    n_part = len({m.author for m in messages})
-    return np.concatenate([[start_time_fraction(messages), float(n_part)], word_shares(messages)])
+    n_participants = len({msg.author for msg in messages})
+    return np.concatenate([[start_time_fraction(messages), float(n_participants)], word_shares(messages)])
 
 
 def behavioral_matrix(prefixes: list[list[Message]], drop_shortcuts: bool = False) -> np.ndarray:
-    X = np.vstack([behavioral_features(p) for p in prefixes]) if prefixes else np.zeros((0, 7))
+    """One row of FEATURE_NAMES per prefix (without SHORTCUT_FEATURES for M2-NS)."""
+    features = (np.vstack([behavioral_features(prefix) for prefix in prefixes]) if prefixes
+                else np.zeros((0, len(FEATURE_NAMES))))
     if drop_shortcuts:
-        keep = [i for i, n in enumerate(FEATURE_NAMES) if n not in SHORTCUT_FEATURES]
-        X = X[:, keep]
-    return X
+        features = features[:, [i for i, name in enumerate(FEATURE_NAMES) if name not in SHORTCUT_FEATURES]]
+    return features

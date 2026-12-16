@@ -52,17 +52,17 @@ class Tokenizer:
             return []
         if self.somajo is None:
             return [t.lower() for t in _REGEX_TOKEN.findall(text)]
-        out = []
+        tokens = []
         for sentence in self.somajo.tokenize_text([text]):
-            for tok in sentence:
-                if tok.token_class in ("XML_entity", "XML_tag"):
+            for token in sentence:
+                if token.token_class in ("XML_entity", "XML_tag"):
                     continue
-                if tok.token_class == "emoticon":
-                    out.append(tok.text)
-                    self.emoticons_seen.add(tok.text)
+                if token.token_class == "emoticon":  # emoticons keep their case, ":D" is not ":d"
+                    tokens.append(token.text)
+                    self.emoticons_seen.add(token.text)
                 else:
-                    out.append(tok.text.lower())
-        return out
+                    tokens.append(token.text.lower())
+        return tokens
 
 
 class PSRPlus:
@@ -73,56 +73,53 @@ class PSRPlus:
         self.weights: dict[str, np.ndarray] = {}
 
     def fit(self, docs: list[list[str]], labels: np.ndarray) -> "PSRPlus":
-        counts = Counter(t for d in docs for t in d)
-        vocab = {t for t, c in counts.items() if c >= self.min_count}
-        df = Counter(t for d in docs for t in set(d) if t in vocab)
-        n = len(docs)
-        raw = {t: np.zeros(2) for t in vocab}
-        for d, y in zip(docs, labels):
-            if not d:
+        term_count = Counter(term for doc in docs for term in doc)
+        vocab = {term for term, count in term_count.items() if count >= self.min_count}
+        doc_freq = Counter(term for doc in docs for term in set(doc) if term in vocab)
+        n_docs = len(docs)
+        class_weight = {term: np.zeros(2) for term in vocab}  # column 0 = non-grooming, 1 = grooming
+        for doc, label in zip(docs, labels):
+            if not doc:
                 continue
-            for t, tf in Counter(d).items():
-                if t not in vocab:
+            for term, tf in Counter(doc).items():
+                if term not in vocab:
                     continue
-                tfidf = (1 + np.log(tf)) * (np.log(n / df[t]) + 1)
-                raw[t][int(y)] += np.log2(1 + tfidf / len(d))
-        terms = sorted(raw)
-        X = np.vstack([raw[t] for t in terms]) if terms else np.zeros((0, 2))
+                tfidf = (1 + np.log(tf)) * (np.log(n_docs / doc_freq[term]) + 1)
+                class_weight[term][int(label)] += np.log2(1 + tfidf / len(doc))
+        terms = sorted(class_weight)
+        weights = np.vstack([class_weight[term] for term in terms]) if terms else np.zeros((0, 2))
         with np.errstate(divide="ignore", invalid="ignore"):
-            X = X / X.sum(axis=0, keepdims=True)   # per class (handles imbalance)
-            X = X / X.sum(axis=1, keepdims=True)   # per term (comparable across classes)
-        X = np.nan_to_num(X)
-        self.weights = dict(zip(terms, X))
+            weights = weights / weights.sum(axis=0, keepdims=True)  # per class (handles imbalance)
+            weights = weights / weights.sum(axis=1, keepdims=True)  # per term (comparable across classes)
+        self.weights = dict(zip(terms, np.nan_to_num(weights)))
         return self
 
     def transform(self, docs: list[list[str]]) -> np.ndarray:
-        out = np.zeros((len(docs), 2))
-        for i, d in enumerate(docs):
-            for t in d:
-                w = self.weights.get(t)
-                if w is not None:
-                    out[i] += w
-            if d:
-                out[i] /= len(d)
-        return out
+        """Mean term vector of each document (2 columns: non-grooming, grooming profile)."""
+        doc_vectors = np.zeros((len(docs), 2))
+        for i, doc in enumerate(docs):
+            for term in doc:
+                term_weight = self.weights.get(term)
+                if term_weight is not None:
+                    doc_vectors[i] += term_weight
+            if doc:
+                doc_vectors[i] /= len(doc)
+        return doc_vectors
 
 
 class Lexicons:
     """Optional lexicon features of the original BF-PSR (needs its dataBase/ files)."""
 
     def __init__(self, lexicon_dir: str | Path):
-        d = Path(lexicon_dir)
-
         def load(name):
-            with open(d / name, "rb") as f:
+            with open(Path(lexicon_dir) / name, "rb") as f:
                 return pickle.load(f)  # files from the public BF-PSR repository
 
-        dep = load("emotions_depeche.pkl")
         self.depeche = {}
-        for k, v in dep.items():  # one-hot of the strongest emotion, as in the original
-            oh = np.zeros(8)
-            oh[int(np.argmax(v))] = 1
-            self.depeche[k] = oh
+        for word, emotion_scores in load("emotions_depeche.pkl").items():
+            strongest = np.zeros(8)  # one-hot of the strongest emotion, as in the original
+            strongest[int(np.argmax(emotion_scores))] = 1
+            self.depeche[word] = strongest
         self.nrc = load("emotions_nrc.pkl")
         self.sexual = set(load("augmented_sexual_words.pkl"))
         try:
@@ -132,17 +129,20 @@ class Lexicons:
             log.warning("NLTK wordnet not available, correctly-spelled-words feature set to 0")
             self.english = set()
 
-    def features(self, d: list[str], emoticons: set[str]) -> np.ndarray:
-        n = max(1, len(d))
-        c = Counter(d)
-        dep = sum((self.depeche.get(t, np.zeros(8)) * v for t, v in c.items()), np.zeros(8))[[1, 2, 6, 7]]
-        nrc = sum((np.asarray(self.nrc.get(t, np.zeros(10))) * v for t, v in c.items()),
+    def features(self, doc: list[str], emoticons: set[str]) -> np.ndarray:
+        """Per-word rates; the emotion columns kept are those the original code uses."""
+        n_words = max(1, len(doc))
+        term_count = Counter(doc)
+        depeche = sum((self.depeche.get(term, np.zeros(8)) * count for term, count in term_count.items()),
+                      np.zeros(8))[[1, 2, 6, 7]]
+        nrc = sum((np.asarray(self.nrc.get(term, np.zeros(10))) * count for term, count in term_count.items()),
                   np.zeros(10))[[0, 1, 4, 6, 7, 8]]
-        emo = sum(v for t, v in c.items() if t in emoticons)
-        csw = sum(v for t, v in c.items() if t in self.english)
-        sex = sum(v for t, v in c.items() if t in self.sexual)
+        n_emoticons = sum(count for term, count in term_count.items() if term in emoticons)
+        n_correct_spelling = sum(count for term, count in term_count.items() if term in self.english)
+        n_sexual = sum(count for term, count in term_count.items() if term in self.sexual)
         # Order of the original: depeche, emoticons, correct spelling, (time), sexual, nrc
-        return np.concatenate([dep / n, [emo / n, csw / n], [sex / n], nrc / n])
+        return np.concatenate([depeche / n_words, [n_emoticons / n_words, n_correct_spelling / n_words],
+                               [n_sexual / n_words], nrc / n_words])
 
 
 # Shared across model instances in one process, so the "same" regime does not
@@ -162,58 +162,58 @@ class BFPSR(BaseModel):
 
     def __init__(self, cfg, seed=42, workdir=None):
         super().__init__(cfg, seed, workdir)
-        self.tok = _get_tokenizer(cfg.get("use_somajo", True))
-        self.psr = PSRPlus(cfg.get("min_count", 3))
-        self.lex = Lexicons(cfg["lexicon_dir"]) if cfg.get("lexicon_dir") else None
-        self._tok_cache = _TOKEN_CACHE
-        self.time_min, self.time_max = 0.0, 59.0
+        self.tokenizer = _get_tokenizer(cfg["use_somajo"])
+        self.psr = PSRPlus(cfg["min_count"])
+        self.lexicons = Lexicons(cfg["lexicon_dir"]) if cfg.get("lexicon_dir") else None
 
-    def _msg_tokens(self, c: Conversation) -> list[list[str]]:
-        if c.conv_id not in self._tok_cache:
-            self._tok_cache[c.conv_id] = [self.tok(m.text) for m in c.messages]
-        return self._tok_cache[c.conv_id]
+    def _message_tokens(self, conv: Conversation) -> list[list[str]]:
+        if conv.conv_id not in _TOKEN_CACHE:
+            _TOKEN_CACHE[conv.conv_id] = [self.tokenizer(msg.text) for msg in conv.messages]
+        return _TOKEN_CACHE[conv.conv_id]
 
-    def _doc(self, c: Conversation, rho: float) -> list[str]:
-        k = len(prefix_messages(c, rho))
-        return [t for msg in self._msg_tokens(c)[:k] for t in msg]
+    def _doc(self, conv: Conversation, rho: float) -> list[str]:
+        """All tokens of the prefix as one document."""
+        n_prefix = len(prefix_messages(conv, rho))
+        return [token for msg_tokens in self._message_tokens(conv)[:n_prefix] for token in msg_tokens]
 
     @staticmethod
-    def _time(msgs: list[Message]) -> np.ndarray:
-        for m in msgs:
-            t = parse_minutes(m.time)
-            if t is not None:
-                return np.array([t // 60, t % 60])
+    def _start_hour_minute(prefix: list[Message]) -> np.ndarray:
+        for msg in prefix:
+            minutes = parse_minutes(msg.time)
+            if minutes is not None:
+                return np.array([minutes // 60, minutes % 60])
         return np.array([np.nan, np.nan])
 
     def _features(self, convs: list[Conversation], rho: float, fit: bool = False) -> np.ndarray:
-        docs = [self._doc(c, rho) for c in convs]
-        prefixes = [prefix_messages(c, rho) for c in convs]
-        psr = self.psr.transform(docs)
-        times = np.vstack([self._time(p) for p in prefixes])
+        """Feature matrix in the column order of the original code. With ``fit`` the time
+        scaling (min-max) and the fill value for missing times (median) are learned."""
+        docs = [self._doc(conv, rho) for conv in convs]
+        prefixes = [prefix_messages(conv, rho) for conv in convs]
+        start_times = np.vstack([self._start_hour_minute(prefix) for prefix in prefixes])
         if fit:
-            self.time_min, self.time_max = np.nanmin(times), np.nanmax(times)
-            self.time_fill = np.nanmedian(times, axis=0)
-        times = np.where(np.isnan(times), self.time_fill, times)
-        times = (times - self.time_min) / max(1e-9, self.time_max - self.time_min)
-        n_part = np.array([[len({m.author for m in p})] for p in prefixes], dtype=float)
-        shares = np.vstack([word_shares(p) for p in prefixes])
-        blocks = [psr, n_part, shares]
-        if self.lex is not None:
-            lex = np.vstack([self.lex.features(d, self.tok.emoticons_seen) for d in docs])
-            blocks += [lex[:, :6], times, lex[:, 6:]]
+            self.time_min, self.time_max = np.nanmin(start_times), np.nanmax(start_times)
+            self.time_fill = np.nanmedian(start_times, axis=0)
+        start_times = np.where(np.isnan(start_times), self.time_fill, start_times)
+        start_times = (start_times - self.time_min) / max(1e-9, self.time_max - self.time_min)
+        n_participants = np.array([[len({msg.author for msg in prefix})] for prefix in prefixes], dtype=float)
+        shares = np.vstack([word_shares(prefix) for prefix in prefixes])
+        blocks = [self.psr.transform(docs), n_participants, shares]
+        if self.lexicons is not None:
+            lexicon = np.vstack([self.lexicons.features(doc, self.tokenizer.emoticons_seen) for doc in docs])
+            blocks += [lexicon[:, :6], start_times, lexicon[:, 6:]]
         else:
-            blocks.append(times)
+            blocks.append(start_times)
         return np.hstack(blocks)
 
     def fit(self, train, val, rho_train):
-        y = np.array([c.label for c in train])
-        self.psr.fit([self._doc(c, rho_train) for c in train], y)
-        X = self._features(train, rho_train, fit=True)
-        self.clf = MLPClassifier(random_state=self.seed, max_iter=self.cfg.get("max_iter", 600))
-        self.clf.fit(X, y)
-        self.selected = {"vocabulary": len(self.psr.weights), "n_features": X.shape[1],
-                         "lexicon_features": self.lex is not None}
+        labels = np.array([conv.label for conv in train])
+        self.psr.fit([self._doc(conv, rho_train) for conv in train], labels)
+        features = self._features(train, rho_train, fit=True)
+        # Default MLP of the original (one hidden layer of 100), only max_iter raised to converge
+        self.clf = MLPClassifier(random_state=self.seed, max_iter=self.cfg["max_iter"]).fit(features, labels)
+        self.selected = {"vocabulary": len(self.psr.weights), "n_features": features.shape[1],
+                         "lexicon_features": self.lexicons is not None}
 
     def predict(self, convs, rho):
-        X = self._features(convs, rho)
-        return self.clf.predict_proba(X)[:, 1], self.clf.predict(X)
+        features = self._features(convs, rho)
+        return self.clf.predict_proba(features)[:, 1], self.clf.predict(features)

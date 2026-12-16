@@ -19,11 +19,11 @@ from .preprocess import conversation_text
 from .schema import Conversation
 
 log = get_logger(__name__)
-_LOOSE_RE = re.compile(r"[^a-z0-9]+")
+NON_ALNUM_RE = re.compile(r"[^a-z0-9]+")
 
 
-def _md5(s: str) -> str:
-    return hashlib.md5(s.encode("utf-8")).hexdigest()
+def _md5(text: str) -> str:
+    return hashlib.md5(text.encode("utf-8")).hexdigest()
 
 
 def exact_key(conv: Conversation) -> str:
@@ -31,7 +31,7 @@ def exact_key(conv: Conversation) -> str:
 
 
 def near_key(conv: Conversation) -> str:
-    return _md5(_LOOSE_RE.sub("", conversation_text(conv.messages, with_roles=False).lower()))
+    return _md5(NON_ALNUM_RE.sub("", conversation_text(conv.messages, with_roles=False).lower()))
 
 
 def deduplicate(convs: list[Conversation]) -> tuple[list[Conversation], dict]:
@@ -40,51 +40,49 @@ def deduplicate(convs: list[Conversation]) -> tuple[list[Conversation], dict]:
     Groups whose members disagree on the label are dropped completely, since
     we cannot tell which label is right.
     """
-    groups: dict[str, list[int]] = defaultdict(list)
-    # Union exact and near keys into one grouping key per conversation
+    # Union-find over conversation indices: two conversations that share an exact or a near
+    # key end up in the same group, also through a chain (a ~ b exact, b ~ c near).
     parent = list(range(len(convs)))
 
-    def find(i: int) -> int:
-        while parent[i] != i:
-            parent[i] = parent[parent[i]]
-            i = parent[i]
-        return i
+    def find(index: int) -> int:
+        while parent[index] != index:
+            parent[index] = parent[parent[index]]
+            index = parent[index]
+        return index
 
-    first_seen: dict[str, int] = {}
-    for i, c in enumerate(convs):
-        for key in (f"e:{exact_key(c)}", f"n:{near_key(c)}"):
-            if key in first_seen:
-                parent[find(i)] = find(first_seen[key])
+    first_with_key: dict[str, int] = {}
+    for index, conv in enumerate(convs):
+        for key in (f"exact:{exact_key(conv)}", f"near:{near_key(conv)}"):
+            if key in first_with_key:
+                parent[find(index)] = find(first_with_key[key])
             else:
-                first_seen[key] = i
-    for i in range(len(convs)):
-        groups[find(i)].append(i)
+                first_with_key[key] = index
+    groups: dict[int, list[int]] = defaultdict(list)
+    for index in range(len(convs)):
+        groups[find(index)].append(index)
 
-    keep, n_dup, n_conflict = [], 0, 0
+    keep, n_duplicates, n_conflicts = [], 0, 0
     for members in groups.values():
-        labels = {convs[i].label for i in members}
-        if len(labels) > 1:
-            n_conflict += len(members)
+        if len({convs[index].label for index in members}) > 1:
+            n_conflicts += len(members)
             continue
         keep.append(min(members))
-        n_dup += len(members) - 1
+        n_duplicates += len(members) - 1
     keep.sort()
     report = {
         "input": len(convs),
-        "duplicates_removed": n_dup,
-        "label_conflicts_removed": n_conflict,
+        "duplicates_removed": n_duplicates,
+        "label_conflicts_removed": n_conflicts,
         "output": len(keep),
     }
     log.info("Dedup: %s", report)
-    return [convs[i] for i in keep], report
+    return [convs[index] for index in keep], report
 
 
 def _message_keys(conv: Conversation, min_tokens: int) -> set[str]:
-    keys = set()
-    for m in conv.messages:
-        if len(m.text.split()) >= min_tokens:
-            keys.add(_md5(_LOOSE_RE.sub("", m.text.lower())))
-    return keys
+    """Hashes of the messages long enough to be informative ("ok" or "lol" occur everywhere)."""
+    return {_md5(NON_ALNUM_RE.sub("", msg.text.lower())) for msg in conv.messages
+            if len(msg.text.split()) >= min_tokens}
 
 
 def cross_dataset_overlap(reference: list[Conversation], candidates: list[Conversation],
@@ -95,18 +93,16 @@ def cross_dataset_overlap(reference: list[Conversation], candidates: list[Conver
     least ``threshold`` of its informative messages (>= ``min_tokens`` tokens)
     also occur somewhere in ``reference``.
     """
-    ref_conv = {exact_key(c) for c in reference} | {near_key(c) for c in reference}
-    ref_msgs: set[str] = set()
-    for c in reference:
-        ref_msgs |= _message_keys(c, min_tokens)
+    reference_conv_keys = {exact_key(conv) for conv in reference} | {near_key(conv) for conv in reference}
+    reference_msg_keys = set().union(*(_message_keys(conv, min_tokens) for conv in reference))
 
     flagged = set()
-    for c in candidates:
-        if exact_key(c) in ref_conv or near_key(c) in ref_conv:
-            flagged.add(c.conv_id)
+    for conv in candidates:
+        if exact_key(conv) in reference_conv_keys or near_key(conv) in reference_conv_keys:
+            flagged.add(conv.conv_id)
             continue
-        keys = _message_keys(c, min_tokens)
-        if keys and len(keys & ref_msgs) / len(keys) >= threshold:
-            flagged.add(c.conv_id)
+        msg_keys = _message_keys(conv, min_tokens)
+        if msg_keys and len(msg_keys & reference_msg_keys) / len(msg_keys) >= threshold:
+            flagged.add(conv.conv_id)
     log.info("Cross-dataset overlap: %d of %d candidates flagged", len(flagged), len(candidates))
     return flagged

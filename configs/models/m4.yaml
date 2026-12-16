@@ -2,5 +2,7 @@
 seeds: [0]                  # deterministic, the seed only fixes the subset
 model_name: Qwen/Qwen2.5-7B-Instruct
 max_tokens: 4096
-batch_size: 4
+batch_size: 4               # most prompts per forward pass
+tokens_per_batch: 8192      # longest prompt x batch size per forward pass
+max_gpu_memory: null        # e.g. "11GiB" per GPU; null = 11GiB when two GPUs share the model
 subset_size: null           # null = full test set, e.g. 1000 = stratified test subset

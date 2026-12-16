@@ -27,10 +27,10 @@ log = get_logger("build_dataset")
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--dataset", choices=["pan12", "pjzc"], required=True)
-    ap.add_argument("--config", default="configs/data.yaml")
-    args = ap.parse_args()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--dataset", choices=["pan12", "pjzc"], required=True)
+    parser.add_argument("--config", default="configs/data.yaml")
+    args = parser.parse_args()
     cfg = load_config(args.config)
 
     if args.dataset == "pan12":
@@ -39,17 +39,18 @@ def main() -> None:
         convs = load_pjzc(resolve(cfg["paths"]["raw_pjzc"]))
     n_raw = len(convs)
 
-    convs = [preprocess_conversation(c, cfg) for c in convs]
-    empty = sum(c.n_messages == 0 for c in convs)
-    convs = [c for c in convs if c.n_messages > 0]
+    convs = [preprocess_conversation(conv, cfg) for conv in convs]
+    # A conversation can be empty after normalization, e.g. when it only held whitespace
+    n_empty = sum(conv.n_messages == 0 for conv in convs)
+    convs = [conv for conv in convs if conv.n_messages > 0]
     convs, dedup_report = deduplicate(convs)
 
-    out = conversations_path(cfg, "interim", args.dataset)
-    save_conversations(convs, out)
-    report = {"dataset": args.dataset, "raw": n_raw, "empty_after_normalization": empty,
-              "dedup": dedup_report, "saved": len(convs), "path": str(out)}
+    out_path = conversations_path(cfg, "interim", args.dataset)
+    save_conversations(convs, out_path)
+    report = {"dataset": args.dataset, "raw": n_raw, "empty_after_normalization": n_empty,
+              "dedup": dedup_report, "saved": len(convs), "path": str(out_path)}
     save_json(report, resolve(cfg["paths"]["outputs"]) / "tables" / f"build_report_{args.dataset}.json")
-    log.info("Saved %d conversations to %s", len(convs), out)
+    log.info("Saved %d conversations to %s", len(convs), out_path)
 
 
 if __name__ == "__main__":

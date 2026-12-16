@@ -55,135 +55,142 @@ log = get_logger("train_predict")
 
 
 def parse_overrides(pairs: list[str]) -> dict:
-    out = {}
-    for p in pairs or []:
-        k, v = p.split("=", 1)
-        out[k] = yaml.safe_load(v)
-    return out
+    """["max_steps=20", "encoder=distilroberta-base"] -> {"max_steps": 20, "encoder": "distilroberta-base"}"""
+    overrides = {}
+    for pair in pairs or []:
+        key, value = pair.split("=", 1)
+        overrides[key] = yaml.safe_load(value)  # YAML parsing turns "20" into 20 and "null" into None
+    return overrides
 
 
 def limit(convs, n, seed):
-    """Stratified subsample for quick tests (keeps at least a few positives)."""
+    """Stratified subsample for quick tests (keeps at least 5 positives)."""
     if not n or n >= len(convs):
         return convs
     rng = np.random.default_rng(seed)
-    pos = [c for c in convs if c.label == 1]
-    neg = [c for c in convs if c.label == 0]
-    n_pos = min(len(pos), max(5, round(n * len(pos) / len(convs))))
-    pick = [pos[i] for i in rng.choice(len(pos), n_pos, replace=False)]
-    pick += [neg[i] for i in rng.choice(len(neg), min(len(neg), n - n_pos), replace=False)]
-    return sorted(pick, key=lambda c: c.conv_id)
+    positives = [conv for conv in convs if conv.label == 1]
+    negatives = [conv for conv in convs if conv.label == 0]
+    n_pos = min(len(positives), max(5, round(n * len(positives) / len(convs))))
+    sample = [positives[i] for i in rng.choice(len(positives), n_pos, replace=False)]
+    sample += [negatives[i] for i in rng.choice(len(negatives), min(len(negatives), n - n_pos), replace=False)]
+    return sorted(sample, key=lambda conv: conv.conv_id)
 
 
 def model_subset(cfg_data, test, dataset, size, seed, model="m4"):
     """Fixed stratified test subset for the expensive LLM models. The IDs are saved so every run uses the same one."""
     path = resolve(cfg_data["paths"]["splits"]) / f"{dataset}_{model}_subset.csv"
     if path.exists():
-        ids = set(pd.read_csv(path).conv_id)
-        return [c for c in test if c.conv_id in ids]
-    sub = stratified_subset(test, size, seed)
+        subset_ids = set(pd.read_csv(path).conv_id)
+        return [conv for conv in test if conv.conv_id in subset_ids]
+    subset = stratified_subset(test, size, seed)
     path.parent.mkdir(parents=True, exist_ok=True)
-    pd.DataFrame({"conv_id": [c.conv_id for c in sub], "label": [c.label for c in sub]}).to_csv(path, index=False)
-    return sub
+    pd.DataFrame({"conv_id": [conv.conv_id for conv in subset],
+                  "label": [conv.label for conv in subset]}).to_csv(path, index=False)
+    return subset
+
+
+def load_test_sets(args, cfg, cfg_data, train_all, val_all, out_root) -> dict:
+    """Test conversations per test dataset. A test set of the other dataset loses every
+    conversation that overlaps with the training data (both hold Perverted Justice chats)."""
+    test_sets = {}
+    for dataset in args.test_datasets or [args.dataset]:
+        test = load_processed(cfg_data, dataset, "test")
+        if dataset != args.dataset:
+            overlap_cfg = cfg_data["cross_dataset"]
+            flagged = cross_dataset_overlap(train_all + val_all, test, overlap_cfg["overlap_threshold"],
+                                            overlap_cfg["min_tokens"])
+            test = [conv for conv in test if conv.conv_id not in flagged]
+            save_json({"train": args.dataset, "test": dataset, "removed_overlap": len(flagged),
+                       "remaining": len(test)},
+                      out_root / "tables" / f"cross_overlap_{args.dataset}-to-{dataset}.json")
+        if args.model == "m4" and cfg.get("subset_size"):
+            test = model_subset(cfg_data, test, dataset, cfg["subset_size"], cfg["seeds"][0], "m4")
+        elif args.model == "m3" and cfg.get("test_subset_size"):
+            test = model_subset(cfg_data, test, dataset, cfg["test_subset_size"], 0, "m3")
+        if args.part:
+            part, n_parts = args.part
+            test = sorted(test, key=lambda conv: conv.conv_id)[part - 1::n_parts]
+        test_sets[dataset] = test
+    return test_sets
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--model", required=True, choices=["b0", "m1", "m2", "m2_noshortcut", "m3", "m4"])
-    ap.add_argument("--dataset", required=True, choices=["pan12", "pjzc"], help="training dataset")
-    ap.add_argument("--test-datasets", nargs="+", default=None, help="default: the training dataset")
-    ap.add_argument("--regime", choices=["same", "full"], required=True)
-    ap.add_argument("--rhos", nargs="+", type=float, default=None)
-    ap.add_argument("--seeds", nargs="+", type=int, default=None)
-    ap.add_argument("--data-config", default="configs/data.yaml")
-    ap.add_argument("--model-config", default=None)
-    ap.add_argument("--set", nargs="*", default=[], help="config overrides key=value")
-    ap.add_argument("--part", nargs=2, type=int, metavar=("I", "N"), default=None,
-                    help="M4 only: predict part I of N of the test set (long runs can then be resumed)")
-    ap.add_argument("--limit-train", type=int, default=None, help="debug: subsample training data")
-    ap.add_argument("--limit-eval", type=int, default=None, help="debug: subsample val/test data")
-    args = ap.parse_args()
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--model", required=True, choices=["b0", "m1", "m2", "m2_noshortcut", "m3", "m4"])
+    parser.add_argument("--dataset", required=True, choices=["pan12", "pjzc"], help="training dataset")
+    parser.add_argument("--test-datasets", nargs="+", default=None, help="default: the training dataset")
+    parser.add_argument("--regime", choices=["same", "full"], required=True)
+    parser.add_argument("--rhos", nargs="+", type=float, default=None, help="default: prefix.rhos of the data config")
+    parser.add_argument("--seeds", nargs="+", type=int, default=None, help="default: seeds of the model config")
+    parser.add_argument("--data-config", default="configs/data.yaml")
+    parser.add_argument("--model-config", default=None)
+    parser.add_argument("--set", nargs="*", default=[], help="config overrides key=value")
+    parser.add_argument("--part", nargs=2, type=int, metavar=("I", "N"), default=None,
+                        help="M4 only: predict part I of N of the test set (long runs can then be resumed)")
+    parser.add_argument("--limit-train", type=int, default=None, help="debug: subsample training data")
+    parser.add_argument("--limit-eval", type=int, default=None, help="debug: subsample val/test data")
+    args = parser.parse_args()
     if args.part and args.model != "m4":
-        ap.error("--part only works with --model m4")
+        parser.error("--part only works with --model m4")
 
     cfg_data = load_config(args.data_config)
-    base_id = "m2" if args.model == "m2_noshortcut" else args.model
-    cfg = load_config(args.model_config or f"configs/models/{base_id}.yaml")
+    config_id = "m2" if args.model == "m2_noshortcut" else args.model  # M2-NS shares the M2 config
+    cfg = load_config(args.model_config or f"configs/models/{config_id}.yaml")
     cfg.update(parse_overrides(args.set))
     rhos = args.rhos or cfg_data["prefix"]["rhos"]
-    seeds = args.seeds or cfg.get("seeds", [42])
-    test_sets = args.test_datasets or [args.dataset]
     out_root = resolve(cfg_data["paths"]["outputs"])
-    pred_dir, hp_dir = out_root / "predictions", out_root / "hparams"
+    pred_dir, hparam_dir = out_root / "predictions", out_root / "hparams"
     model_root = resolve("models")
 
     train_all = load_processed(cfg_data, args.dataset, "train")
     val_all = load_processed(cfg_data, args.dataset, "val")
-    tests = {}
-    for ds in test_sets:
-        test = load_processed(cfg_data, ds, "test")
-        if ds != args.dataset:
-            ref = train_all + val_all
-            ccfg = cfg_data.get("cross_dataset", {})
-            flagged = cross_dataset_overlap(ref, test, ccfg.get("overlap_threshold", 0.5), ccfg.get("min_tokens", 4))
-            test = [c for c in test if c.conv_id not in flagged]
-            save_json({"train": args.dataset, "test": ds, "removed_overlap": len(flagged), "remaining": len(test)},
-                      out_root / "tables" / f"cross_overlap_{args.dataset}-to-{ds}.json")
-        if args.model == "m4" and cfg.get("subset_size"):
-            test = model_subset(cfg_data, test, ds, cfg["subset_size"], cfg.get("seeds", [0])[0], "m4")
-        elif args.model == "m3" and cfg.get("test_subset_size"):
-            test = model_subset(cfg_data, test, ds, cfg["test_subset_size"], 0, "m3")
-        if args.part:
-            i, n = args.part
-            test = sorted(test, key=lambda c: c.conv_id)[i - 1::n]
-        tests[ds] = test
+    test_sets_all = load_test_sets(args, cfg, cfg_data, train_all, val_all, out_root)
 
-    for seed in seeds:
+    for seed in args.seeds or cfg["seeds"]:
         set_seed(seed)
         train = limit(train_all, args.limit_train, seed)
         val = limit(val_all, args.limit_eval, seed)
-        tests_s = {ds: limit(t, args.limit_eval, seed) for ds, t in tests.items()}
-        fit_rhos = [1.0] if args.regime == "full" else rhos
+        test_sets = {dataset: limit(test, args.limit_eval, seed) for dataset, test in test_sets_all.items()}
 
-        for rho_train in fit_rhos:
+        for rho_train in ([1.0] if args.regime == "full" else rhos):
             name = run_name(args.model, args.dataset, args.dataset, args.regime, rho_train, seed)
-            workdir = model_root / name
             run_cfg = dict(cfg)
-            m1_dir = model_root / run_name("m1", args.dataset, args.dataset, args.regime, rho_train, seed)
-            if base_id == "m2":
-                run_cfg["m1_workdir"] = str(m1_dir)
+            if config_id == "m2":  # M2 reuses the encoder of the matching M1 run
+                run_cfg["m1_workdir"] = str(model_root / run_name("m1", args.dataset, args.dataset, args.regime,
+                                                                  rho_train, seed))
 
             log.info("=== %s | train rho=%.2f | seed=%d | %d train, %d val ===",
                      args.model, rho_train, seed, len(train), len(val))
-            t0 = time.time()
-            model = build_model(args.model, run_cfg, seed, str(workdir))
+            start = time.time()
+            model = build_model(args.model, run_cfg, seed, str(model_root / name))
             model.fit(train, val, rho_train)
-            fit_seconds = time.time() - t0
+            fit_seconds = time.time() - start
 
-            eval_rhos = rhos if args.regime == "full" else [rho_train]
-            for rho in eval_rhos:
-                frames = []
+            for rho in (rhos if args.regime == "full" else [rho_train]):
+                # Validation rows go into the file of the training dataset, calibration is fitted on them.
+                # M4 is not calibrated, so its validation set is skipped.
+                val_frames = []
                 if args.model != "m4":
-                    s, p = model.predict(val, rho)
-                    frames.append(build_frame(val, rho, s, p, model=args.model, train_dataset=args.dataset,
-                                              regime=args.regime, rho_train=rho_train, seed=seed))
-                for ds, test in tests_s.items():
-                    s, p = model.predict(test, rho)
-                    df = build_frame(test, rho, s, p, model=args.model, train_dataset=args.dataset,
-                                     regime=args.regime, rho_train=rho_train, seed=seed)
-                    out_name = run_name(args.model, args.dataset, ds, args.regime, rho, seed)
-                    if ds == args.dataset:
-                        frames.append(df)
-                        df = pd.concat(frames, ignore_index=True)
-                    save_predictions(df, pred_dir, out_name)
-                    test_df = df[df.split == "test"]
+                    score, pred = model.predict(val, rho)
+                    val_frames.append(build_frame(val, rho, score, pred, model=args.model,
+                                                  train_dataset=args.dataset, regime=args.regime,
+                                                  rho_train=rho_train, seed=seed))
+                for dataset, test in test_sets.items():
+                    score, pred = model.predict(test, rho)
+                    predictions = build_frame(test, rho, score, pred, model=args.model, train_dataset=args.dataset,
+                                              regime=args.regime, rho_train=rho_train, seed=seed)
+                    if dataset == args.dataset:
+                        predictions = pd.concat(val_frames + [predictions], ignore_index=True)
+                    save_predictions(predictions, pred_dir, run_name(args.model, args.dataset, dataset,
+                                                                     args.regime, rho, seed))
+                    test_rows = predictions[predictions.split == "test"]
                     log.info("  %s rho=%.2f: test n=%d, positives=%d, predicted positive=%d",
-                             ds, rho, len(test_df), test_df.y.sum(), test_df.pred.sum())
+                             dataset, rho, len(test_rows), test_rows.y.sum(), test_rows.pred.sum())
             save_json({"model": args.model, "train_dataset": args.dataset, "regime": args.regime,
                        "rho_train": rho_train, "seed": seed, "selected": model.selected,
                        "fit_seconds": round(fit_seconds, 1), "n_train": len(train), "n_val": len(val),
-                       "config": {k: v for k, v in run_cfg.items()}},
-                      hp_dir / f"{name}.json")
+                       "config": run_cfg},
+                      hparam_dir / f"{name}.json")
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@
 seeds: [0, 1, 2]
 encoder: roberta-base
 max_length: 64
-tau: 0.05
+tau: 0.05                   # SimCSE temperature (Gao et al., 2021)
 batch_size: 64
 tune_encoder: false
 lr: [1.0e-5, 2.0e-5]
@@ -16,4 +16,6 @@ svm_C: [0.1, 1, 10]
 max_messages_per_class: 100000
 max_steps: null
 embed_batch_size: 256
+embed_chunk_messages: 50000      # messages encoded at once, bounds peak RAM on the full PAN12 set
+predict_chunk: 20000             # conversations scored at once by the SVM, same reason
 cache_rhos: [0.1, 0.3, 0.5, 1.0]

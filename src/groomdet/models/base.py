@@ -20,6 +20,7 @@ from ..data.schema import Conversation
 
 
 def pr_auc(y, score) -> float:
+    """Average precision, the selection criterion on validation (NaN when only one class)."""
     y = np.asarray(y)
     if y.min() == y.max():
         return float("nan")

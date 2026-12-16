@@ -1,13 +1,12 @@
 """Load PAN12 (Zenodo record 3713280) into the common schema.
 
-Expected files somewhere under ``root`` (sub-folders are searched):
-  * ``*training-corpus*.xml``           official training conversations
-  * ``*training-corpus-predators*.txt`` predator author IDs (training)
-  * ``*test-corpus*.xml``               official test conversations
-  * ``*groundtruth-problem1*.txt``      predator author IDs (test)
+Files expected somewhere under ``root`` (sub-folders are searched):
+  *training-corpus*.xml            official training conversations
+  *training-corpus-predators*.txt  predator author IDs of the training corpus
+  *test-corpus*.xml                official test conversations
+  *groundtruth-problem1*.txt       predator author IDs of the test corpus
 
-A conversation is labeled predatory (1) if at least one of its authors is in
-the predator ground truth of its split.
+A conversation is labeled grooming (1) when at least one of its authors is a predator of its split.
 """
 
 from __future__ import annotations
@@ -20,25 +19,24 @@ from ..utils import get_logger
 from .schema import Conversation, Message
 
 log = get_logger(__name__)
-
-
-def _find_one(root: Path, pattern: str, exclude: str | None = None) -> Path:
-    hits = [p for p in root.rglob(pattern) if not (exclude and exclude in p.name)]
-    if not hits:
-        raise FileNotFoundError(f"No file matching '{pattern}' under {root}")
-    if len(hits) > 1:
-        log.warning("Several files match %s, using %s", pattern, hits[0])
-    return sorted(hits)[0]
+FILE_PATTERNS = {
+    "train_xml": "*training-corpus*.xml",
+    "train_predators": "*training-corpus-predators*.txt",
+    "test_xml": "*test-corpus*.xml",
+    "test_predators": "*groundtruth-problem1*.txt",
+}
 
 
 def find_pan12_files(root: str | Path) -> dict[str, Path]:
-    root = Path(root)
-    return {
-        "train_xml": _find_one(root, "*training-corpus*.xml"),
-        "train_predators": _find_one(root, "*training-corpus-predators*.txt"),
-        "test_xml": _find_one(root, "*test-corpus*.xml"),
-        "test_predators": _find_one(root, "*groundtruth-problem1*.txt"),
-    }
+    files = {}
+    for key, pattern in FILE_PATTERNS.items():
+        matches = sorted(Path(root).rglob(pattern))
+        if not matches:
+            raise FileNotFoundError(f"No file matching '{pattern}' under {root}")
+        if len(matches) > 1:
+            log.warning("Several files match %s, using %s", pattern, matches[0])
+        files[key] = matches[0]
+    return files
 
 
 def read_predator_ids(path: str | Path) -> set[str]:
@@ -47,45 +45,33 @@ def read_predator_ids(path: str | Path) -> set[str]:
 
 
 def iter_pan12_xml(path: str | Path) -> Iterator[tuple[str, list[Message]]]:
-    """Stream (conversation_id, messages) pairs without loading the whole XML."""
-    for _, elem in ET.iterparse(str(path), events=("end",)):
-        if elem.tag != "conversation":
+    """Stream (conversation ID, messages) pairs, so the large XML file is never fully in memory."""
+    for _, element in ET.iterparse(str(path)):
+        if element.tag != "conversation":
             continue
-        cid = elem.get("id")
-        msgs: list[Message] = []
-        for i, m in enumerate(elem.findall("message")):
-            line = m.get("line")
-            msgs.append(
-                Message(
-                    author=(m.findtext("author") or "").strip(),
-                    time=(m.findtext("time") or "").strip() or None,
-                    text=m.findtext("text") or "",
-                    line=int(line) if line and line.isdigit() else i + 1,
-                )
-            )
-        elem.clear()
-        yield cid, msgs
+        messages = []
+        for position, msg in enumerate(element.findall("message"), 1):
+            line = msg.get("line")
+            messages.append(Message(author=(msg.findtext("author") or "").strip(),
+                                    time=(msg.findtext("time") or "").strip() or None,
+                                    text=msg.findtext("text") or "",
+                                    line=int(line) if line and line.isdigit() else position))
+        yield element.get("id"), messages
+        element.clear()
 
 
 def load_pan12(root: str | Path) -> list[Conversation]:
     files = find_pan12_files(root)
-    out: list[Conversation] = []
+    convs = []
     for split in ("train", "test"):
         predators = read_predator_ids(files[f"{split}_predators"])
-        n_pos = 0
-        for cid, msgs in iter_pan12_xml(files[f"{split}_xml"]):
-            label = int(any(m.author in predators for m in msgs))
-            n_pos += label
-            out.append(
-                Conversation(
-                    conv_id=f"pan12:{cid}",
-                    dataset="pan12",
-                    source=f"pan12-{split}",
-                    label=label,
-                    messages=msgs,
-                    official_split=split,
-                )
-            )
-        log.info("PAN12 %s: %d conversations, %d predatory", split,
-                 sum(c.official_split == split for c in out), n_pos)
-    return out
+        split_convs = [
+            Conversation(conv_id=f"pan12:{conv_id}", dataset="pan12", source=f"pan12-{split}",
+                         label=int(any(m.author in predators for m in messages)), messages=messages,
+                         official_split=split)
+            for conv_id, messages in iter_pan12_xml(files[f"{split}_xml"])
+        ]
+        log.info("PAN12 %s: %d conversations, %d grooming", split, len(split_convs),
+                 sum(c.label for c in split_convs))
+        convs += split_convs
+    return convs
