@@ -9,7 +9,7 @@
     "n_features": 10,
     "lexicon_features": false
   },
-  "fit_seconds": 322.5,
+  "fit_seconds": 699.2,
   "n_train": 7654,
   "n_val": 1641,
   "config": {

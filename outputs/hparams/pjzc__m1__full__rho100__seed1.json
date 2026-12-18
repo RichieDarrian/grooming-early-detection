@@ -7,10 +7,10 @@
   "selected": {
     "lr": 2e-05,
     "epochs": 1,
-    "C": 0.1,
-    "val_pr_auc": 0.9672389145436272
+    "C": 1,
+    "val_pr_auc": 0.9715283172929077
   },
-  "fit_seconds": 653.3,
+  "fit_seconds": 691.5,
   "n_train": 7654,
   "n_val": 1641,
   "config": {
@@ -43,6 +43,8 @@
     "max_messages_per_class": 100000,
     "max_steps": null,
     "embed_batch_size": 256,
+    "embed_chunk_messages": 50000,
+    "predict_chunk": 20000,
     "cache_rhos": [
       0.1,
       0.3,

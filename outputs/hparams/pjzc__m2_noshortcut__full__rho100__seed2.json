@@ -6,11 +6,11 @@
   "seed": 2,
   "selected": {
     "encoder": "/tmp/repo/models/pjzc__m1__full__rho100__seed2/encoder",
-    "C": 10,
-    "val_pr_auc": 0.974906654290363,
+    "C": 0.1,
+    "val_pr_auc": 0.9752533592609616,
     "drop_shortcuts": true
   },
-  "fit_seconds": 121.6,
+  "fit_seconds": 119.3,
   "n_train": 7654,
   "n_val": 1641,
   "config": {
@@ -43,6 +43,8 @@
     "max_messages_per_class": 100000,
     "max_steps": null,
     "embed_batch_size": 256,
+    "embed_chunk_messages": 50000,
+    "predict_chunk": 20000,
     "cache_rhos": [
       0.1,
       0.3,

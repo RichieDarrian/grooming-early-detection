@@ -7,12 +7,12 @@
   "selected": {
     "encoder": "/tmp/repo/models/pan12__m1__same__rho030__seed2/encoder",
     "C": 0.1,
-    "val_pr_auc": 0.9107802081494909,
+    "val_pr_auc": 0.85212841088962,
     "drop_shortcuts": false
   },
-  "fit_seconds": 980.7,
-  "n_train": 21275,
-  "n_val": 3755,
+  "fit_seconds": 815.9,
+  "n_train": 21258,
+  "n_val": 3752,
   "config": {
     "seeds": [
       0,
@@ -43,6 +43,8 @@
     "max_messages_per_class": 100000,
     "max_steps": null,
     "embed_batch_size": 256,
+    "embed_chunk_messages": 50000,
+    "predict_chunk": 20000,
     "cache_rhos": [
       0.1,
       0.3,

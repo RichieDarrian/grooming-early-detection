@@ -7,10 +7,10 @@
   "selected": {
     "encoder": "/tmp/repo/models/pjzc__m1__full__rho100__seed2/encoder",
     "C": 0.1,
-    "val_pr_auc": 0.9737594474145379,
+    "val_pr_auc": 0.9755070816156708,
     "drop_shortcuts": false
   },
-  "fit_seconds": 121.8,
+  "fit_seconds": 119.8,
   "n_train": 7654,
   "n_val": 1641,
   "config": {
@@ -43,6 +43,8 @@
     "max_messages_per_class": 100000,
     "max_steps": null,
     "embed_batch_size": 256,
+    "embed_chunk_messages": 50000,
+    "predict_chunk": 20000,
     "cache_rhos": [
       0.1,
       0.3,

@@ -5,13 +5,13 @@
   "rho_train": 0.3,
   "seed": 42,
   "selected": {
-    "vocabulary": 16805,
+    "vocabulary": 16795,
     "n_features": 10,
     "lexicon_features": false
   },
-  "fit_seconds": 13.2,
-  "n_train": 21275,
-  "n_val": 3755,
+  "fit_seconds": 16.5,
+  "n_train": 21258,
+  "n_val": 3752,
   "config": {
     "seeds": [
       42

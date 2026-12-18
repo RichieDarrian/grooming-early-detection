@@ -8,9 +8,9 @@
     "lr": 2e-05,
     "epochs": 1,
     "C": 0.1,
-    "val_pr_auc": 0.9822744776845855
+    "val_pr_auc": 0.9817545483246375
   },
-  "fit_seconds": 615.7,
+  "fit_seconds": 690.3,
   "n_train": 7654,
   "n_val": 1641,
   "config": {
@@ -43,6 +43,8 @@
     "max_messages_per_class": 100000,
     "max_steps": null,
     "embed_batch_size": 256,
+    "embed_chunk_messages": 50000,
+    "predict_chunk": 20000,
     "cache_rhos": [
       0.1,
       0.3,

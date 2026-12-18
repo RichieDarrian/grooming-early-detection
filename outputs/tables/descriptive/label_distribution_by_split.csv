@@ -1,0 +1,19 @@
+dataset,split,source,conversations,positive,prevalence_pct
+pan12,test,ALL,57063,1859,3.2578027793841895
+pan12,test,pan12-test,57063,1859,3.2578027793841895
+pan12,train,ALL,21275,884,4.155111633372503
+pan12,train,pan12-train,21275,884,4.155111633372503
+pan12,val,ALL,3755,156,4.154460719041278
+pan12,val,pan12-train,3755,156,4.154460719041278
+pjzc,test,ALL,1641,86,5.2407068860450945
+pjzc,test,Chit chats,534,0,0.0
+pjzc,test,PJ chats,86,86,100.0
+pjzc,test,ZIG chats,1021,0,0.0
+pjzc,train,ALL,7654,399,5.2129605435066635
+pjzc,train,Chit chats,2447,0,0.0
+pjzc,train,PJ chats,399,399,100.0
+pjzc,train,ZIG chats,4808,0,0.0
+pjzc,val,ALL,1641,85,5.1797684338817795
+pjzc,val,Chit chats,546,0,0.0
+pjzc,val,PJ chats,85,85,100.0
+pjzc,val,ZIG chats,1010,0,0.0
