@@ -68,8 +68,7 @@ def plot_tornado(oat: pd.DataFrame, base_case: dict, dataset: str, out_dir: Path
     base_gain = float(oat[is_base].rel_gain.iloc[0]) * 100
     bars = []
     for factor in FACTOR_LABELS:
-        at_base_otherwise = np.all([np.isclose(oat[other], base_case[other]) for other in base_case if other != factor],
-                                   axis=0)
+        at_base_otherwise = np.all([np.isclose(oat[other], base_case[other]) for other in base_case if other != factor], axis=0)
         gains = oat[at_base_otherwise].rel_gain * 100
         bars.append((FACTOR_LABELS[factor], gains.min(), gains.max()))
     bars.sort(key=lambda bar: bar[2] - bar[1])
@@ -104,8 +103,7 @@ def main() -> None:
     parser.add_argument("--workers", type=int, default=2)
     args = parser.parse_args()
     root = resolve(load_config(args.data_config)["paths"]["outputs"])
-    table_dir, figure_dir, simulation_dir = (root / "tables" / "prescriptive", root / "figures" / "prescriptive",
-                                             root / "simulation")
+    table_dir, figure_dir, simulation_dir = (root / "tables" / "prescriptive", root / "figures" / "prescriptive", root / "simulation")
     for folder in (table_dir, figure_dir, simulation_dir):
         folder.mkdir(parents=True, exist_ok=True)
 
@@ -128,9 +126,7 @@ def main() -> None:
                     continue
                 seen.add(key)
                 pool, pi0, model_seed = pools[dataset, setting["rho"]]
-                oat_jobs.append((dataset, args.model, setting["rho"], model_seed, pool, pi0, setting["beta"],
-                                 setting["pi"], setting["kappa"], setting["sigma"], args.oat_reps, args.n, args.seed,
-                                 None))
+                oat_jobs.append((dataset, args.model, setting["rho"], model_seed, pool, pi0, setting["beta"], setting["pi"], setting["kappa"], setting["sigma"], args.oat_reps, args.n, args.seed, None))
     log.info("One factor at a time, %d settings x %d batches", len(oat_jobs), args.oat_reps)
     oat_raw = run_jobs(oat_jobs, args.workers)
     oat_raw.to_parquet(simulation_dir / "sensitivity_oat.parquet", index=False)
@@ -142,11 +138,9 @@ def main() -> None:
     # Full grid with only the two policies the indices need, then the variance-based indices
     grid_jobs = []
     for dataset in args.datasets:
-        for beta, pi, kappa, rho, sigma in itertools.product(args.betas, args.pis, args.kappas, args.rhos,
-                                                              args.sigmas):
+        for beta, pi, kappa, rho, sigma in itertools.product(args.betas, args.pis, args.kappas, args.rhos, args.sigmas):
             pool, pi0, model_seed = pools[dataset, rho]
-            grid_jobs.append((dataset, args.model, rho, model_seed, pool, pi0, beta, pi, float(kappa), sigma,
-                              args.grid_reps, args.n, args.seed, GAIN_POLICIES))
+            grid_jobs.append((dataset, args.model, rho, model_seed, pool, pi0, beta, pi, float(kappa), sigma, args.grid_reps, args.n, args.seed, GAIN_POLICIES))
     log.info("Full grid, %d cells x %d batches", len(grid_jobs), args.grid_reps)
     grid_raw = run_jobs(grid_jobs, args.workers)
     grid_raw.to_parquet(simulation_dir / "sensitivity_grid.parquet", index=False)

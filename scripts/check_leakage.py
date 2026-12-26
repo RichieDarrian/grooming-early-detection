@@ -82,11 +82,14 @@ def term_specificity(train: dict, top_k: int) -> pd.DataFrame:
                 status = "also grooming in other dataset"
             else:
                 status = "not grooming in other dataset"
-            rows.append({"dataset": dataset, "rank": rank, "term": vocab[term_index],
+            rows.append({"dataset": dataset,
+                         "rank": rank,
+                         "term": vocab[term_index],
                          "log_odds": own["log_odds"][term_index],
                          "rate_grooming": own["rate_grooming"][term_index],
                          "doc_rate_other_dataset": other["doc_rate"][term_index],
-                         "log_odds_other_dataset": other["log_odds"][term_index], "status": status})
+                         "log_odds_other_dataset": other["log_odds"][term_index],
+                         "status": status})
     return pd.DataFrame(rows)
 
 
@@ -115,9 +118,12 @@ def within_overlap(cfg: dict, dataset: str, thresholds: list[float], min_tokens:
         flagged = cross_dataset_overlap(seen, test, threshold, min_tokens)
         for label in (0, 1):
             n_flagged = sum(label_of[conv_id] == label for conv_id in flagged)
-            rows.append({"dataset": dataset, "min_share_of_messages": threshold,
-                         "class": "grooming" if label else "non-grooming", "test_conversations": n_test[label],
-                         "overlapping": n_flagged, "overlapping_pct": 100 * n_flagged / max(1, n_test[label])})
+            rows.append({"dataset": dataset,
+                         "min_share_of_messages": threshold,
+                         "class": "grooming" if label else "non-grooming",
+                         "test_conversations": n_test[label],
+                         "overlapping": n_flagged,
+                         "overlapping_pct": 100 * n_flagged / max(1, n_test[label])})
     return pd.DataFrame(rows)
 
 
@@ -125,8 +131,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--data-config", default="configs/data.yaml")
     parser.add_argument("--top-k", type=int, default=30, help="grooming terms checked per dataset")
-    parser.add_argument("--thresholds", nargs="+", type=float, default=[0.5, 0.2, 0.01],
-                        help="share of a test conversation's messages that must also occur in train or validation")
+    parser.add_argument("--thresholds", nargs="+", type=float, default=[0.5, 0.2, 0.01], help="share of a test conversation's messages that must also occur in train or validation")
     args = parser.parse_args()
     cfg = load_config(args.data_config)
     table_dir = resolve(cfg["paths"]["outputs"]) / "tables" / "leakage"
@@ -141,8 +146,7 @@ def main() -> None:
 
     # Check 2, with the same minimum message length as the cross-dataset check
     min_tokens = cfg["cross_dataset"]["min_tokens"]
-    overlap = pd.concat([within_overlap(cfg, dataset, args.thresholds, min_tokens) for dataset in DATASETS],
-                        ignore_index=True)
+    overlap = pd.concat([within_overlap(cfg, dataset, args.thresholds, min_tokens) for dataset in DATASETS], ignore_index=True)
     overlap.to_csv(table_dir / "within_overlap.csv", index=False)
 
     print("\nCheck 1a. Status of the top grooming terms of each dataset (number of terms)")

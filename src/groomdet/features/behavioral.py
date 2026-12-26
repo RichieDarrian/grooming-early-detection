@@ -19,8 +19,7 @@ import numpy as np
 from ..data.preprocess import parse_minutes
 from ..data.schema import Message
 
-FEATURE_NAMES = ["start_time", "n_participants",
-                 "word_share_1", "word_share_2", "word_share_3", "word_share_4", "word_share_5"]
+FEATURE_NAMES = ["start_time", "n_participants", "word_share_1", "word_share_2", "word_share_3", "word_share_4", "word_share_5"]
 SHORTCUT_FEATURES = ["start_time", "n_participants"]
 
 
@@ -52,8 +51,7 @@ def behavioral_features(messages: list[Message]) -> np.ndarray:
 
 def behavioral_matrix(prefixes: list[list[Message]], drop_shortcuts: bool = False) -> np.ndarray:
     """One row of FEATURE_NAMES per prefix (without SHORTCUT_FEATURES for M2-NS)."""
-    features = (np.vstack([behavioral_features(prefix) for prefix in prefixes]) if prefixes
-                else np.zeros((0, len(FEATURE_NAMES))))
+    features = (np.vstack([behavioral_features(prefix) for prefix in prefixes]) if prefixes else np.zeros((0, len(FEATURE_NAMES))))
     if drop_shortcuts:
         features = features[:, [i for i, name in enumerate(FEATURE_NAMES) if name not in SHORTCUT_FEATURES]]
     return features

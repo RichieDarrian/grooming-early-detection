@@ -50,8 +50,7 @@ def main() -> None:
     args = parser.parse_args()
     cfg = load_config(args.data_config)
     root = resolve(cfg["paths"]["outputs"])
-    table_dir, figure_dir, calibrated_dir = (root / "tables" / "prescriptive", root / "figures" / "prescriptive",
-                                             root / "calibrated")
+    table_dir, figure_dir, calibrated_dir = (root / "tables" / "prescriptive", root / "figures" / "prescriptive", root / "calibrated")
     for folder in (table_dir, figure_dir, calibrated_dir):
         folder.mkdir(parents=True, exist_ok=True)
 
@@ -65,8 +64,7 @@ def main() -> None:
         dataset, model, regime, rho, seed = key
         method, calibrator, cv_brier_of = choose_and_fit(val.score.to_numpy(), val.y.to_numpy(), seed=0)
         y_test = test.y.to_numpy()
-        row = dict(zip(KEYS, key), n_val=len(val), n_test=len(test), pi_val=float(val.y.mean()),
-                   method=method, **{f"cv_brier_{name}": cv_brier_of[name] for name in METHODS})
+        row = dict(zip(KEYS, key), n_val=len(val), n_test=len(test), pi_val=float(val.y.mean()), method=method, **{f"cv_brier_{name}": cv_brier_of[name] for name in METHODS})
         # Raw scores only have a Brier score and ECE when they are probabilities (not SVM margins)
         is_probability = test.score.min() >= 0 and test.score.max() <= 1
         row["brier_raw"] = brier(test.score, y_test) if is_probability else np.nan
@@ -77,7 +75,9 @@ def main() -> None:
         p_test = calibrator.predict(test.score.to_numpy())
         row["brier"], row["ece"] = brier(p_test, y_test), ece(p_test, y_test)
         rows.append(row)
-        pd.DataFrame({"conv_id": test.conv_id.to_numpy(), "y": y_test, "p": p_test,
+        pd.DataFrame({"conv_id": test.conv_id.to_numpy(),
+                      "y": y_test,
+                      "p": p_test,
                       "w": test.w_rho.to_numpy()}).to_parquet(calibrated_dir / run_file(*key), index=False)
         with open(calibrated_dir / (run_file(*key)[:-len(".parquet")] + ".json"), "w") as f:
             json.dump({"method": method, "pi_val": row["pi_val"]}, f)  # pi_val is needed for Equation 2.12
@@ -103,9 +103,7 @@ def main() -> None:
         fig.savefig(figure_dir / f"reliability_{dataset}.png", dpi=300)
         plt.close(fig)
 
-    summary = calibration.groupby(["dataset", "model", "rho"]).agg(
-        method=("method", lambda methods: "/".join(sorted(set(methods)))), brier=("brier", "mean"),
-        ece=("ece", "mean"), brier_raw=("brier_raw", "mean")).reset_index()
+    summary = calibration.groupby(["dataset", "model", "rho"]).agg(method=("method", lambda methods: "/".join(sorted(set(methods)))), brier=("brier", "mean"), ece=("ece", "mean"), brier_raw=("brier_raw", "mean")).reset_index()
     with pd.option_context("display.width", 160):
         print(summary.round(4).to_string(index=False))
     log.info("Calibrated %d runs, tables in %s", len(calibration), table_dir)

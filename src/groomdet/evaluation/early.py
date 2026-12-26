@@ -12,8 +12,7 @@ import numpy as np
 import pandas as pd
 
 
-def early_detection_table(summary: pd.DataFrame, threshold: float = 0.9,
-                          metric: str = "f1_mean") -> pd.DataFrame:
+def early_detection_table(summary: pd.DataFrame, threshold: float = 0.9, metric: str = "f1_mean") -> pd.DataFrame:
     """``summary`` has one row per (group..., rho) with a mean F1 over seeds."""
     keys = [col for col in ("train_dataset", "dataset", "model", "regime") if col in summary.columns]
     rows = []
@@ -28,7 +27,9 @@ def early_detection_table(summary: pd.DataFrame, threshold: float = 0.9,
         row = dict(zip(keys, key if isinstance(key, tuple) else (key,)))
         row.update({f"f1_rho{int(round(rho * 100))}": f1 for rho, f1 in zip(group.rho, group[metric])})
         row.update({f"ratio_rho{int(round(rho * 100))}": ratio for rho, ratio in zip(group.rho, ratios)})
-        row.update({"f1_full": f1_full, "rho_star": rho_star, "non_decreasing": non_decreasing,
+        row.update({"f1_full": f1_full,
+                    "rho_star": rho_star,
+                    "non_decreasing": non_decreasing,
                     "meets_criterion": bool(not np.isnan(rho_star) and non_decreasing)})
         rows.append(row)
     return pd.DataFrame(rows)

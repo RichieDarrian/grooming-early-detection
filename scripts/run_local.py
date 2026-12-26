@@ -99,11 +99,9 @@ def prepare(cfg: dict, outputs: Path, with_b0: bool) -> None:
 
     if with_b0:
         for train in ("pan12", "pjzc"):
-            step("04_train_predict.py", "--model", "b0", "--dataset", train, "--regime", "full",
-                 "--test-datasets", train, OTHER[train])
+            step("04_train_predict.py", "--model", "b0", "--dataset", train, "--regime", "full", "--test-datasets", train, OTHER[train])
         step("04_train_predict.py", "--model", "b0", "--dataset", "pan12", "--regime", "same")
-    print("\nNext, commit and push, upload data/processed/pjzc.jsonl.gz and pan12.jsonl.gz to the private "
-          "Kaggle Dataset and to Google Drive, then run both GPU notebooks.")
+    print("\nNext, commit and push, upload data/processed/pjzc.jsonl.gz and pan12.jsonl.gz to the private Kaggle Dataset and to Google Drive, then run both GPU notebooks.")
 
 
 def import_results(sources: list[str], outputs: Path) -> None:
@@ -143,11 +141,9 @@ def check(cfg: dict, outputs: Path) -> bool:
         predictions = pd.read_parquet(path, columns=["conv_id", "split"])
         file_test_ids = set(predictions[predictions.split == "test"].conv_id)
         # Cross-dataset tests leave out conversations that overlap with the training data
-        if not (file_test_ids == test_ids[test] if train == test
-                else file_test_ids and file_test_ids <= test_ids[test]):
+        if not (file_test_ids == test_ids[test] if train == test else file_test_ids and file_test_ids <= test_ids[test]):
             wrong.append(name)
-    print(f"\n{n_expected} prediction files expected, {n_expected - len(missing) - len(wrong)} OK, "
-          f"{len(missing)} missing, {len(wrong)} from another split or incomplete")
+    print(f"\n{n_expected} prediction files expected, {n_expected - len(missing) - len(wrong)} OK, {len(missing)} missing, {len(wrong)} from another split or incomplete")
     for title, names in (("Missing", missing), ("Outdated or incomplete", wrong)):
         for name in names:
             print(f"  {title} {name}")
@@ -157,8 +153,7 @@ def check(cfg: dict, outputs: Path) -> bool:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("action", choices=["prepare", "finish", "check"])
-    parser.add_argument("--results", nargs="+", default=[],
-                        help="for finish, the zip files or folders from Kaggle and Colab")
+    parser.add_argument("--results", nargs="+", default=[], help="for finish, the zip files or folders from Kaggle and Colab")
     parser.add_argument("--skip-b0", action="store_true", help="for prepare, do not train B0")
     args = parser.parse_args()
     cfg = load_config("configs/data.yaml")

@@ -19,12 +19,10 @@ from ..utils import get_logger
 from .schema import Conversation, Message
 
 log = get_logger(__name__)
-FILE_PATTERNS = {
-    "train_xml": "*training-corpus*.xml",
-    "train_predators": "*training-corpus-predators*.txt",
-    "test_xml": "*test-corpus*.xml",
-    "test_predators": "*groundtruth-problem1*.txt",
-}
+FILE_PATTERNS = {"train_xml": "*training-corpus*.xml",
+                 "train_predators": "*training-corpus-predators*.txt",
+                 "test_xml": "*test-corpus*.xml",
+                 "test_predators": "*groundtruth-problem1*.txt"}
 
 
 def find_pan12_files(root: str | Path) -> dict[str, Path]:
@@ -52,10 +50,7 @@ def iter_pan12_xml(path: str | Path) -> Iterator[tuple[str, list[Message]]]:
         messages = []
         for position, msg in enumerate(element.findall("message"), 1):
             line = msg.get("line")
-            messages.append(Message(author=(msg.findtext("author") or "").strip(),
-                                    time=(msg.findtext("time") or "").strip() or None,
-                                    text=msg.findtext("text") or "",
-                                    line=int(line) if line and line.isdigit() else position))
+            messages.append(Message(author=(msg.findtext("author") or "").strip(), time=(msg.findtext("time") or "").strip() or None, text=msg.findtext("text") or "", line=int(line) if line and line.isdigit() else position))
         yield element.get("id"), messages
         element.clear()
 
@@ -65,13 +60,7 @@ def load_pan12(root: str | Path) -> list[Conversation]:
     convs = []
     for split in ("train", "test"):
         predators = read_predator_ids(files[f"{split}_predators"])
-        split_convs = [
-            Conversation(conv_id=f"pan12:{conv_id}", dataset="pan12", source=f"pan12-{split}",
-                         label=int(any(m.author in predators for m in messages)), messages=messages,
-                         official_split=split)
-            for conv_id, messages in iter_pan12_xml(files[f"{split}_xml"])
-        ]
-        log.info("PAN12 %s has %d conversations, %d grooming", split, len(split_convs),
-                 sum(c.label for c in split_convs))
+        split_convs = [Conversation(conv_id=f"pan12:{conv_id}", dataset="pan12", source=f"pan12-{split}", label=int(any(m.author in predators for m in messages)), messages=messages, official_split=split) for conv_id, messages in iter_pan12_xml(files[f"{split}_xml"])]
+        log.info("PAN12 %s has %d conversations, %d grooming", split, len(split_convs), sum(c.label for c in split_convs))
         convs += split_convs
     return convs

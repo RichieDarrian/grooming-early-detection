@@ -119,11 +119,8 @@ def preprocess_conversation(conv: Conversation, cfg: dict) -> Conversation:
     settings = cfg["preprocessing"]
     unescape_html = conv.dataset in (settings.get("unescape_html") or [])
     # Normalize before anonymizing, so that lower-casing does not touch the role tokens
-    messages = [replace(msg, text=normalize_text(msg.text, settings.get("max_char_repeat", 3),
-                                                 settings.get("lowercase", True), unescape_html))
-                for msg in order_messages(conv.messages)]
-    conv = anonymize(replace(conv, messages=messages), settings.get("replace_author_names_in_text", True),
-                     settings.get("min_name_length", 3))
+    messages = [replace(msg, text=normalize_text(msg.text, settings.get("max_char_repeat", 3), settings.get("lowercase", True), unescape_html)) for msg in order_messages(conv.messages)]
+    conv = anonymize(replace(conv, messages=messages), settings.get("replace_author_names_in_text", True), settings.get("min_name_length", 3))
     return replace(conv, messages=[msg for msg in conv.messages if msg.text.strip()])
 
 

@@ -21,13 +21,7 @@ def load_pjzc(path: str | Path) -> list[Conversation]:
     raw_convs = raw["conversation"] if isinstance(raw, dict) else raw  # some copies are a bare list
     convs = []
     for raw in raw_convs:
-        messages = [Message(author=str(m.get("author", "")).strip(),
-                            time=str(m["time"]).strip() or None if m.get("time") is not None else None,
-                            text=str(m.get("text") or ""),
-                            line=position)
-                    for position, m in enumerate(raw.get("messages", []), 1)]
-        convs.append(Conversation(conv_id=f"pjzc:{raw['id']}", dataset="pjzc",
-                                  source=str(raw.get("source", "unknown")), label=int(raw["label"]),
-                                  messages=messages))
+        messages = [Message(author=str(m.get("author", "")).strip(), time=str(m["time"]).strip() or None if m.get("time") is not None else None, text=str(m.get("text") or ""), line=position) for position, m in enumerate(raw.get("messages", []), 1)]
+        convs.append(Conversation(conv_id=f"pjzc:{raw['id']}", dataset="pjzc", source=str(raw.get("source", "unknown")), label=int(raw["label"]), messages=messages))
     log.info("PJZC has %d conversations, %d grooming", len(convs), sum(c.label for c in convs))
     return convs

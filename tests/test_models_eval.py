@@ -11,7 +11,8 @@ from groomdet.models.b0_bfpsr import PSRPlus
 
 
 def test_behavioral_features():
-    msgs = [Message("[A]", "14:30", "one two three"), Message("[B]", "14:31", "four"),
+    msgs = [Message("[A]", "14:30", "one two three"),
+            Message("[B]", "14:31", "four"),
             Message("[A]", "14:32", "five six")]
     f = behavioral_features(msgs)
     assert np.isclose(f[0], (14 * 60 + 30) / 1440)
@@ -57,8 +58,11 @@ def test_mcnemar_recall():
 
 
 def test_early_detection_rho_star():
-    s = pd.DataFrame({"dataset": "pjzc", "model": "m2", "regime": "same",
-                      "rho": [0.1, 0.3, 0.5, 1.0], "f1_mean": [0.5, 0.85, 0.9, 0.92]})
+    s = pd.DataFrame({"dataset": "pjzc",
+                      "model": "m2",
+                      "regime": "same",
+                      "rho": [0.1, 0.3, 0.5, 1.0],
+                      "f1_mean": [0.5, 0.85, 0.9, 0.92]})
     t = early_detection_table(s)
     assert t.rho_star.iloc[0] == 0.3 and bool(t.meets_criterion.iloc[0])
 

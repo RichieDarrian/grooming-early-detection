@@ -22,14 +22,7 @@ from .base import BaseModel
 
 log = get_logger(__name__)
 
-SYSTEM_PROMPT = (
-    "You assist trust-and-safety moderators who protect minors on chat platforms. "
-    "You will read the beginning of a chat log between anonymized participants "
-    "([A], [B], ...). Decide whether the conversation shows signs that an adult is "
-    "grooming a minor, for example building inappropriate trust, isolating the child, "
-    "asking for secrecy, steering toward sexual topics, or trying to arrange a meeting. "
-    "Answer with exactly one word: Yes or No."
-)
+SYSTEM_PROMPT = ("You assist trust-and-safety moderators who protect minors on chat platforms. You will read the beginning of a chat log between anonymized participants ([A], [B], ...). Decide whether the conversation shows signs that an adult is grooming a minor, for example building inappropriate trust, isolating the child, asking for secrecy, steering toward sexual topics, or trying to arrange a meeting. Answer with exactly one word: Yes or No.")
 USER_TEMPLATE = "Chat log:\n{chat}\n\nDoes this conversation show signs of online grooming? Answer Yes or No."
 
 
@@ -57,8 +50,7 @@ class ZeroShotLLM(BaseModel):
             n_gpus = torch.cuda.device_count()
             memory_per_gpu = cfg.get("max_gpu_memory") or ("11GiB" if n_gpus > 1 else None)
             max_memory = {gpu: memory_per_gpu for gpu in range(n_gpus)} if memory_per_gpu else None
-            self.model = AutoModelForCausalLM.from_pretrained(name, torch_dtype=dtype, device_map="auto",
-                                                              max_memory=max_memory).eval()
+            self.model = AutoModelForCausalLM.from_pretrained(name, torch_dtype=dtype, device_map="auto", max_memory=max_memory).eval()
         else:
             self.model = AutoModelForCausalLM.from_pretrained(name, torch_dtype=torch.float32).eval()
         self.max_tokens = cfg["max_tokens"]
@@ -92,8 +84,7 @@ class ZeroShotLLM(BaseModel):
     def _score(self, prompts):
         """P(yes) = P(yes) / (P(yes) + P(no)) at the first answer position."""
         torch = self.torch
-        inputs = self.tokenizer(prompts, return_tensors="pt", padding=True,
-                                add_special_tokens=False).to(self.model.device)  # the template has them
+        inputs = self.tokenizer(prompts, return_tensors="pt", padding=True, add_special_tokens=False).to(self.model.device)  # the template has them
         log_probs = torch.log_softmax(self._last_logits(inputs), dim=-1)
         log_p_yes = torch.logsumexp(log_probs[:, self.yes_ids], dim=-1)
         log_p_no = torch.logsumexp(log_probs[:, self.no_ids], dim=-1)

@@ -48,12 +48,15 @@ def weighted_metrics(y, pred, score, w) -> dict[str, np.ndarray]:
         tpr = np.c_[np.zeros(len(w)), cum_tp / n_pos]
         fpr = np.c_[np.zeros(len(w)), cum_fp / n_neg]
         roc_auc = np.trapezoid(tpr, fpr, axis=1)
-    return {"precision": precision, "recall": recall, "f1": f1, "f0.5": f05, "roc_auc": roc_auc,
+    return {"precision": precision,
+            "recall": recall,
+            "f1": f1,
+            "f0.5": f05,
+            "roc_auc": roc_auc,
             "pr_auc": average_precision}
 
 
-def bootstrap_ci(y, pred, score, n_boot: int = 1000, alpha: float = 0.05,
-                 seed: int = 0, chunk: int = 20) -> dict[str, tuple[float, float]]:
+def bootstrap_ci(y, pred, score, n_boot: int = 1000, alpha: float = 0.05, seed: int = 0, chunk: int = 20) -> dict[str, tuple[float, float]]:
     """Percentile bootstrap CI for every metric. Resamples are stratified by
     class, so each resample keeps the original number of positives. The
     resamples are drawn as count vectors and evaluated together, which gives
@@ -103,4 +106,8 @@ def mcnemar_recall(a: pd.DataFrame, b: pd.DataFrame) -> dict:
     return {"positives": int(len(grooming)),
             "recall_a": float((grooming.pred_a == 1).mean()) if len(grooming) else np.nan,
             "recall_b": float((grooming.pred_b == 1).mean()) if len(grooming) else np.nan,
-            "a_only": a_only, "b_only": b_only, "statistic": statistic, "p_value": p_value, "test": test}
+            "a_only": a_only,
+            "b_only": b_only,
+            "statistic": statistic,
+            "p_value": p_value,
+            "test": test}

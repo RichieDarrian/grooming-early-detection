@@ -44,9 +44,10 @@ class HybridSVM(ContrastiveSVM):
             self.encoder, self._cache = self._new_encoder(str(encoder_path)), {}
             y_train = np.array([conv.label for conv in train])
             y_val = np.array([conv.label for conv in val])
-            val_pr_auc, C, self.clf = self._fit_svm(self._features(train, rho_train), y_train,
-                                                    self._features(val, rho_train), y_val)
-            self.selected = {"encoder": str(encoder_path), "C": C, "val_pr_auc": val_pr_auc,
+            val_pr_auc, C, self.clf = self._fit_svm(self._features(train, rho_train), y_train, self._features(val, rho_train), y_val)
+            self.selected = {"encoder": str(encoder_path),
+                             "C": C,
+                             "val_pr_auc": val_pr_auc,
                              "drop_shortcuts": self.drop_shortcuts}
         else:
             log.warning("No saved M1 encoder found, training a new one for M2")

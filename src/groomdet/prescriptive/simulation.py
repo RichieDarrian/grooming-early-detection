@@ -20,14 +20,15 @@ def batch_metrics(x, y, cost) -> dict[str, float]:
     tp = int((x & y).sum())
     n_selected = int(x.sum())
     words = float(cost[x].sum())
-    return {"tp": tp, "selected": n_selected, "recall_b": tp / max(1, int(y.sum())),
-            "precision_b": tp / n_selected if n_selected else 0.0, "words_per_tp": words / tp if tp else np.nan,
+    return {"tp": tp,
+            "selected": n_selected,
+            "recall_b": tp / max(1, int(y.sum())),
+            "precision_b": tp / n_selected if n_selected else 0.0,
+            "words_per_tp": words / tp if tp else np.nan,
             "words": words}
 
 
-def run_scenario(pool: pd.DataFrame, pi0: float, beta: float, pi: float, kappa: float = 0.0,
-                 sigma: float = 0.0, reps: int = 1000, n: int = 1000, seed: int = 0,
-                 policies: dict | None = None) -> pd.DataFrame:
+def run_scenario(pool: pd.DataFrame, pi0: float, beta: float, pi: float, kappa: float = 0.0, sigma: float = 0.0, reps: int = 1000, n: int = 1000, seed: int = 0, policies: dict | None = None) -> pd.DataFrame:
     """``pool`` holds the test conversations with columns y, p (calibrated) and w (prefix words).
 
     Batches depend only on (seed, pi, replication), so the same conversations are
@@ -43,8 +44,7 @@ def run_scenario(pool: pd.DataFrame, pi0: float, beta: float, pi: float, kappa: 
     for rep in range(reps):
         rng = np.random.default_rng([seed, pi_key, rep])
         # Drawn with replacement, then shuffled so the batch order says nothing about the label
-        batch = rng.permutation(np.concatenate([rng.choice(grooming, n_grooming),
-                                                rng.choice(other, n - n_grooming)]))
+        batch = rng.permutation(np.concatenate([rng.choice(grooming, n_grooming), rng.choice(other, n - n_grooming)]))
         y, w = y_all[batch], w_all[batch]
         p = adjust_prevalence(p_all[batch], pi0, pi)
         if sigma > 0:  # score noise, Gaussian noise with sd sigma on the logit

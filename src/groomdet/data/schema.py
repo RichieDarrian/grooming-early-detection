@@ -36,9 +36,7 @@ class Conversation:
 
     @classmethod
     def from_dict(cls, record: dict) -> Conversation:
-        return cls(conv_id=record["conv_id"], dataset=record["dataset"], source=record["source"],
-                   label=int(record["label"]), messages=[Message(**m) for m in record["messages"]],
-                   official_split=record.get("official_split"), split=record.get("split"))
+        return cls(conv_id=record["conv_id"], dataset=record["dataset"], source=record["source"], label=int(record["label"]), messages=[Message(**m) for m in record["messages"]], official_split=record.get("official_split"), split=record.get("split"))
 
 
 def n_words(text: str) -> int:

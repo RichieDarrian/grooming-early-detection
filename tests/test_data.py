@@ -1,6 +1,5 @@
 from groomdet.data.dedup import cross_dataset_overlap, deduplicate
-from groomdet.data.preprocess import (anonymize, normalize_text, order_messages,
-                                      preprocess_conversation)
+from groomdet.data.preprocess import (anonymize, normalize_text, order_messages, preprocess_conversation)
 from groomdet.data.schema import Conversation, Message
 from groomdet.prefix import prefix_length, prefix_messages
 
@@ -73,9 +72,8 @@ def test_unescape_html_only_for_listed_datasets():
     from groomdet.data.schema import Conversation, Message
 
     def run(dataset, datasets):
-        conv = Conversation("c", dataset, "s", 0, [
-            Message("u1", "10:00", "I don&apos;t know &lt;3 &amp;quot;ok&amp;quot;", 1),
-            Message("u2", "10:01", "see http://a.com/?x=1&copy=2 R&B; 5 &gt; 3", 2)])
+        conv = Conversation("c", dataset, "s", 0, [Message("u1", "10:00", "I don&apos;t know &lt;3 &amp;quot;ok&amp;quot;", 1),
+                                                   Message("u2", "10:01", "see http://a.com/?x=1&copy=2 R&B; 5 &gt; 3", 2)])
         return [m.text for m in preprocess_conversation(conv, {"preprocessing": {"unescape_html": datasets}}).messages]
 
     assert run("pan12", ["pan12"]) == ["i don't know <3 \"ok\"", "see <url> r&b; <num> > <num>"]

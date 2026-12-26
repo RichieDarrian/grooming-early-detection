@@ -19,11 +19,7 @@ def subset_table(predictions: pd.DataFrame, reference: str = "m4") -> pd.DataFra
         for rho, rho_preds in dataset_preds.groupby("rho"):
             reference_ids = set(reference_preds[reference_preds.rho == rho].conv_id)
             for (model, seed), run in rho_preds[rho_preds.conv_id.isin(reference_ids)].groupby(["model", "seed"]):
-                rows.append({"dataset": dataset, "rho": rho, "model": model, "seed": seed,
-                             **compute_metrics(run.y, run.pred, run.score)})
+                rows.append({"dataset": dataset, "rho": rho, "model": model, "seed": seed, **compute_metrics(run.y, run.pred, run.score)})
     if not rows:
         return pd.DataFrame()
-    return pd.DataFrame(rows).groupby(["dataset", "model", "rho"]).agg(
-        n_seeds=("seed", "nunique"), n=("n", "first"), positives=("positives", "first"),
-        **{f"{metric}_mean": (metric, "mean") for metric in METRICS},
-        **{f"{metric}_sd": (metric, "std") for metric in METRICS}).reset_index()
+    return pd.DataFrame(rows).groupby(["dataset", "model", "rho"]).agg(n_seeds=("seed", "nunique"), n=("n", "first"), positives=("positives", "first"), **{f"{metric}_mean": (metric, "mean") for metric in METRICS}, **{f"{metric}_sd": (metric, "std") for metric in METRICS}).reset_index()

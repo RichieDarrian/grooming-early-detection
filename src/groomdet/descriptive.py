@@ -47,10 +47,17 @@ def conversation_stats(convs: list[Conversation]) -> pd.DataFrame:
         else:
             turn_balance = 0.0
         n_switches = sum(msg.author != next_msg.author for msg, next_msg in zip(conv.messages, conv.messages[1:]))
-        rows.append({"conv_id": conv.conv_id, "dataset": conv.dataset, "source": conv.source, "split": conv.split,
-                     "label": conv.label, "class": CLASS_NAMES[conv.label], "n_messages": conv.n_messages,
-                     "n_words": conversation_words(conv.messages), "n_participants": n_participants,
-                     "top_sender_share": top_sender_share, "turn_balance": turn_balance,
+        rows.append({"conv_id": conv.conv_id,
+                     "dataset": conv.dataset,
+                     "source": conv.source,
+                     "split": conv.split,
+                     "label": conv.label,
+                     "class": CLASS_NAMES[conv.label],
+                     "n_messages": conv.n_messages,
+                     "n_words": conversation_words(conv.messages),
+                     "n_participants": n_participants,
+                     "top_sender_share": top_sender_share,
+                     "turn_balance": turn_balance,
                      "speaker_switch_rate": n_switches / max(1, conv.n_messages - 1)})
     return pd.DataFrame(rows)
 
@@ -60,10 +67,8 @@ def conversation_stats(convs: list[Conversation]) -> pd.DataFrame:
 def label_distribution(stats: pd.DataFrame) -> pd.DataFrame:
     """Conversations, grooming count, and prevalence per source plus an ALL row per group."""
     group = ["dataset", "split"] if stats["split"].notna().any() else ["dataset"]
-    per_source = (stats.groupby(group + ["source"], dropna=False)["label"]
-                  .agg(conversations="size", positive="sum").reset_index())
-    total = (stats.groupby(group, dropna=False)["label"]
-             .agg(conversations="size", positive="sum").reset_index())
+    per_source = (stats.groupby(group + ["source"], dropna=False)["label"] .agg(conversations="size", positive="sum").reset_index())
+    total = (stats.groupby(group, dropna=False)["label"] .agg(conversations="size", positive="sum").reset_index())
     total["source"] = "ALL"
     labels = pd.concat([per_source, total], ignore_index=True)
     labels["prevalence_pct"] = 100 * labels["positive"] / labels["conversations"]
@@ -77,20 +82,24 @@ def per_class_summary(stats: pd.DataFrame, columns: list[str]) -> pd.DataFrame:
     for (dataset, class_name), group in stats.groupby(["dataset", "class"]):
         for col in columns:
             values = group[col].dropna()
-            rows.append({"dataset": dataset, "class": class_name, "variable": col, "n": len(values),
-                         "mean": values.mean(), "median": values.median(),
-                         "q1": values.quantile(0.25), "q3": values.quantile(0.75),
+            rows.append({"dataset": dataset,
+                         "class": class_name,
+                         "variable": col,
+                         "n": len(values),
+                         "mean": values.mean(),
+                         "median": values.median(),
+                         "q1": values.quantile(0.25),
+                         "q3": values.quantile(0.75),
                          "iqr": values.quantile(0.75) - values.quantile(0.25),
-                         "min": values.min(), "max": values.max()})
+                         "min": values.min(),
+                         "max": values.max()})
     return pd.DataFrame(rows)
 
 
 def participant_distribution(stats: pd.DataFrame) -> pd.DataFrame:
     """Share of each class with 1, 2, 3, 4, or 5+ participants."""
-    binned = stats.assign(participants=stats["n_participants"].clip(upper=5).astype(int).astype(str)
-                          .replace({"5": "5+"}))
-    table = (binned.groupby(["dataset", "class", "participants"]).size()
-             .rename("conversations").reset_index())
+    binned = stats.assign(participants=stats["n_participants"].clip(upper=5).astype(int).astype(str) .replace({"5": "5+"}))
+    table = (binned.groupby(["dataset", "class", "participants"]).size() .rename("conversations").reset_index())
     class_total = table.groupby(["dataset", "class"])["conversations"].transform("sum")
     table["pct_of_class"] = 100 * table["conversations"] / class_total
     return table
@@ -105,8 +114,10 @@ def length_filter_candidates(stats: pd.DataFrame, thresholds=(1, 2, 3, 4, 5, 6, 
             kept = group[group["n_messages"] >= min_messages]
             # With min_messages messages, do the 10% / 30% / 50% prefixes still differ in size?
             prefix_sizes = {max(1, int(np.ceil(round(rho * min_messages, 9)))) for rho in (0.1, 0.3, 0.5)}
-            rows.append({"dataset": dataset, "min_messages": min_messages,
-                         "removed": len(removed), "removed_pct": 100 * len(removed) / len(group),
+            rows.append({"dataset": dataset,
+                         "min_messages": min_messages,
+                         "removed": len(removed),
+                         "removed_pct": 100 * len(removed) / len(group),
                          "removed_positive": int(removed["label"].sum()),
                          "removed_positive_pct": 100 * removed["label"].sum() / max(1, group["label"].sum()),
                          "kept": len(kept),
@@ -117,8 +128,7 @@ def length_filter_candidates(stats: pd.DataFrame, thresholds=(1, 2, 3, 4, 5, 6, 
 
 # (iv) --------------------------------------------------------------------------
 
-def distinctive_terms(convs: list[Conversation], top_k: int = 30, max_features: int = 50000,
-                      leak_terms: tuple[str, ...] = ("decoy", "perverted", "justice", "pj")) -> pd.DataFrame:
+def distinctive_terms(convs: list[Conversation], top_k: int = 30, max_features: int = 50000, leak_terms: tuple[str, ...] = ("decoy", "perverted", "justice", "pj")) -> pd.DataFrame:
     """Top TF-IDF terms per class, ranked by mean TF-IDF in the class minus the other class.
 
     Role tokens are removed first. ``possible_leak`` flags terms that look like
@@ -131,8 +141,7 @@ def distinctive_terms(convs: list[Conversation], top_k: int = 30, max_features: 
     if labels.min() == labels.max():
         return pd.DataFrame()
     # min_df drops rare typos and names, and the token pattern keeps placeholders such as <url>
-    vectorizer = TfidfVectorizer(min_df=5 if len(docs) > 1000 else 2, max_features=max_features,
-                                 token_pattern=r"(?u)<\w+>|\b\w\w+\b", sublinear_tf=True)
+    vectorizer = TfidfVectorizer(min_df=5 if len(docs) > 1000 else 2, max_features=max_features, token_pattern=r"(?u)<\w+>|\b\w\w+\b", sublinear_tf=True)
     tfidf = vectorizer.fit_transform(docs)
     vocab = np.array(vectorizer.get_feature_names_out())
     mean_grooming = np.asarray(tfidf[labels == 1].mean(axis=0)).ravel()
@@ -141,7 +150,10 @@ def distinctive_terms(convs: list[Conversation], top_k: int = 30, max_features: 
     for label, difference in ((1, mean_grooming - mean_other), (0, mean_other - mean_grooming)):
         for rank, term_index in enumerate(np.argsort(-difference)[:top_k], 1):
             term = vocab[term_index]
-            rows.append({"dataset": convs[0].dataset, "class": CLASS_NAMES[label], "rank": rank, "term": term,
+            rows.append({"dataset": convs[0].dataset,
+                         "class": CLASS_NAMES[label],
+                         "rank": rank,
+                         "term": term,
                          "mean_tfidf_class": (mean_grooming if label else mean_other)[term_index],
                          "mean_tfidf_other": (mean_other if label else mean_grooming)[term_index],
                          "difference": difference[term_index],

@@ -19,8 +19,7 @@ def save_conversations(convs: list[Conversation], path: str | Path) -> int:
 
 def load_conversations(path: str | Path, split: str | None = None) -> list[Conversation]:
     """All conversations of a file, or only those of one split."""
-    return [Conversation.from_dict(record) for record in read_jsonl_gz(path)
-            if split is None or record.get("split") == split]
+    return [Conversation.from_dict(record) for record in read_jsonl_gz(path) if split is None or record.get("split") == split]
 
 
 def load_processed(cfg: dict, dataset: str, split: str | None = None) -> list[Conversation]:

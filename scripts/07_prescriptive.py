@@ -40,8 +40,12 @@ from groomdet.utils import get_logger, load_config, resolve  # noqa: E402
 
 log = get_logger("prescriptive")
 LABELS = {"b0": "B0", "m1": "M1", "m2": "M2", "m2_noshortcut": "M2-NS", "m3": "M3"}
-POLICY_LABELS = {"knapsack": "Knapsack", "risk_only": "Risk-only", "ratio_greedy": "Ratio greedy",
-                 "shortest_first": "Shortest-first", "random": "Random", "oracle": "Oracle"}
+POLICY_LABELS = {"knapsack": "Knapsack",
+                 "risk_only": "Risk-only",
+                 "ratio_greedy": "Ratio greedy",
+                 "shortest_first": "Shortest-first",
+                 "random": "Random",
+                 "oracle": "Oracle"}
 
 
 def plot_heatmaps(comparison: pd.DataFrame, out_dir: Path) -> None:
@@ -57,8 +61,7 @@ def plot_heatmaps(comparison: pd.DataFrame, out_dir: Path) -> None:
             ax.set_xticks(range(gain_pct.shape[1]), [f"{pi * 100:g}%" for pi in gain_pct.columns])
             ax.set_yticks(range(gain_pct.shape[0]), [f"{beta * 100:g}%" for beta in gain_pct.index])
             for (row, col), value in np.ndenumerate(gain_pct.to_numpy()):
-                ax.text(col, row, f"{value:.0f}", ha="center", va="center", fontsize=8,
-                        color="white" if abs(value) > 0.6 * vmax else "black")  # white on dark cells
+                ax.text(col, row, f"{value:.0f}", ha="center", va="center", fontsize=8, color="white" if abs(value) > 0.6 * vmax else "black")  # white on dark cells
             rho = group[group.model == model].rho.iloc[0]
             ax.set_title(f"{LABELS[model]} (prefix {rho * 100:.0f}%)")
             ax.set_xlabel("prevalence")
@@ -75,8 +78,7 @@ def plot_recall(summary: pd.DataFrame, out_dir: Path, pi: float, model: str) -> 
         fig, ax = plt.subplots(figsize=(6, 4))
         for policy in POLICY_LABELS:
             policy_rows = group[group.policy == policy].sort_values("beta")
-            ax.plot(policy_rows.beta * 100, policy_rows.recall_b, marker="o", ms=4, label=POLICY_LABELS[policy],
-                    ls="--" if policy == "oracle" else "-")  # dashed, the oracle is an upper bound, not a policy
+            ax.plot(policy_rows.beta * 100, policy_rows.recall_b, marker="o", ms=4, label=POLICY_LABELS[policy], ls="--" if policy == "oracle" else "-")  # dashed, the oracle is an upper bound, not a policy
         ax.set_xscale("log")  # capacities 1-20% are spaced by factors of about 2
         capacities = sorted(group.beta.unique() * 100)
         ax.set_xticks(capacities, [f"{capacity:g}%" for capacity in capacities])
@@ -95,24 +97,18 @@ def main() -> None:
     parser.add_argument("--data-config", default="configs/data.yaml")
     parser.add_argument("--datasets", nargs="+", default=["pan12", "pjzc"])
     parser.add_argument("--models", nargs="+", default=["b0", "m2", "m3"], help="baseline, proposed, strongest")
-    parser.add_argument("--betas", nargs="+", type=float, default=[0.01, 0.02, 0.05, 0.10, 0.20],
-                        help="capacity as a share of the words in a batch")
-    parser.add_argument("--pis", nargs="+", type=float, default=[0.005, 0.01, 0.02, 0.05, 0.10],
-                        help="prevalence of grooming in a batch")
+    parser.add_argument("--betas", nargs="+", type=float, default=[0.01, 0.02, 0.05, 0.10, 0.20], help="capacity as a share of the words in a batch")
+    parser.add_argument("--pis", nargs="+", type=float, default=[0.005, 0.01, 0.02, 0.05, 0.10], help="prevalence of grooming in a batch")
     parser.add_argument("--reps", type=int, default=1000, help="batches per scenario")
     parser.add_argument("--n", type=int, default=1000, help="conversations per batch")
     parser.add_argument("--seed", type=int, default=2026)
     parser.add_argument("--workers", type=int, default=2)
     parser.add_argument("--plot-model", default="m2")
-    parser.add_argument("--part", default=None,
-                        help="only simulate and save outputs/simulation/main_<part>.parquet "
-                             "(run per model to split the work)")
-    parser.add_argument("--merge", action="store_true",
-                        help="skip the simulation and build the tables from all outputs/simulation/main*.parquet")
+    parser.add_argument("--part", default=None, help="only simulate and save outputs/simulation/main_<part>.parquet (run per model to split the work)")
+    parser.add_argument("--merge", action="store_true", help="skip the simulation and build the tables from all outputs/simulation/main*.parquet")
     args = parser.parse_args()
     root = resolve(load_config(args.data_config)["paths"]["outputs"])
-    table_dir, figure_dir, simulation_dir = (root / "tables" / "prescriptive", root / "figures" / "prescriptive",
-                                             root / "simulation")
+    table_dir, figure_dir, simulation_dir = (root / "tables" / "prescriptive", root / "figures" / "prescriptive", root / "simulation")
     for folder in (table_dir, figure_dir, simulation_dir):
         folder.mkdir(parents=True, exist_ok=True)
 
@@ -128,12 +124,10 @@ def main() -> None:
     for dataset, model in itertools.product(args.datasets, args.models):
         rho = rho_star(root, dataset, model)
         pool, pi0, model_seed = load_pool(root, dataset, model, rho)
-        log.info("%s %s, prefix %.0f%%, seed %d, %d test conversations, validation prevalence %.4f",
-                 dataset, model, rho * 100, model_seed, len(pool), pi0)
+        log.info("%s %s, prefix %.0f%%, seed %d, %d test conversations, validation prevalence %.4f", dataset, model, rho * 100, model_seed, len(pool), pi0)
         for beta, pi in itertools.product(args.betas, args.pis):
             # kappa = 0 and sigma = 0 here, both are varied in 08_sensitivity.py
-            jobs.append((dataset, model, rho, model_seed, pool, pi0, beta, pi, 0.0, 0.0, args.reps, args.n,
-                         args.seed, None))
+            jobs.append((dataset, model, rho, model_seed, pool, pi0, beta, pi, 0.0, 0.0, args.reps, args.n, args.seed, None))
     raw = run_jobs(jobs, args.workers)
     if args.part:
         raw.to_parquet(simulation_dir / f"main_{args.part}.parquet", index=False)
@@ -153,11 +147,9 @@ def report(raw, table_dir, figure_dir, plot_model):
     plot_recall(summary, figure_dir, pi=0.02, model=plot_model)  # base-case prevalence
 
     significant = comparison.p_value < 0.05
-    log.info("Knapsack vs risk-only, %d of %d scenarios significant at 5%%, mean gain >= 0 in %.0f%%",
-             int(significant.sum()), len(comparison), 100 * (comparison.gain_mean >= 0).mean())
+    log.info("Knapsack vs risk-only, %d of %d scenarios significant at 5%%, mean gain >= 0 in %.0f%%", int(significant.sum()), len(comparison), 100 * (comparison.gain_mean >= 0).mean())
     with pd.option_context("display.width", 200, "display.max_rows", 200):
-        print(comparison[SCEN[:5] + ["tp_knapsack", "tp_risk_only", "rel_gain", "win", "loss", "p_value"]]
-              .round(4).to_string(index=False))
+        print(comparison[SCEN[:5] + ["tp_knapsack", "tp_risk_only", "rel_gain", "win", "loss", "p_value"]] .round(4).to_string(index=False))
 
 
 if __name__ == "__main__":

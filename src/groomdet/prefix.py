@@ -30,9 +30,14 @@ def prefix_table(convs: list[Conversation], rhos: list[float]) -> pd.DataFrame:
         n_participants_full = len(participants(conv.messages))
         for rho in rhos:
             prefix = prefix_messages(conv, rho)
-            rows.append({"conv_id": conv.conv_id, "dataset": conv.dataset, "split": conv.split,
-                         "label": conv.label, "rho": rho, "n_messages_full": conv.n_messages,
-                         "n_messages_prefix": len(prefix), "w_rho": conversation_words(prefix),
+            rows.append({"conv_id": conv.conv_id,
+                         "dataset": conv.dataset,
+                         "split": conv.split,
+                         "label": conv.label,
+                         "rho": rho,
+                         "n_messages_full": conv.n_messages,
+                         "n_messages_prefix": len(prefix),
+                         "w_rho": conversation_words(prefix),
                          "n_participants_full": n_participants_full,
                          "n_participants_prefix": len(participants(prefix))})
     return pd.DataFrame(rows)

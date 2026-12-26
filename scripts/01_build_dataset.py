@@ -47,8 +47,12 @@ def main() -> None:
 
     out_path = conversations_path(cfg, "interim", args.dataset)
     save_conversations(convs, out_path)
-    report = {"dataset": args.dataset, "raw": n_raw, "empty_after_normalization": n_empty,
-              "dedup": dedup_report, "saved": len(convs), "path": str(out_path)}
+    report = {"dataset": args.dataset,
+              "raw": n_raw,
+              "empty_after_normalization": n_empty,
+              "dedup": dedup_report,
+              "saved": len(convs),
+              "path": str(out_path)}
     save_json(report, resolve(cfg["paths"]["outputs"]) / "tables" / f"build_report_{args.dataset}.json")
     log.info("Saved %d conversations to %s", len(convs), out_path)
 

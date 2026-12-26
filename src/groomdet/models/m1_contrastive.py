@@ -46,12 +46,10 @@ class ContrastiveEncoder:
         self.max_length = max_length
 
     def _encode_batch(self, texts: list[str]):
-        batch = self.tokenizer(texts, padding=True, truncation=True, max_length=self.max_length,
-                               return_tensors="pt").to(self.device)
+        batch = self.tokenizer(texts, padding=True, truncation=True, max_length=self.max_length, return_tensors="pt").to(self.device)
         return self.model(**batch).last_hidden_state[:, 0]  # [CLS] / <s> token, as in SimCSE
 
-    def train(self, texts: list[str], labels: np.ndarray, *, lr: float, epochs: int, tau: float,
-              batch_size: int, seed: int, max_steps: int | None = None) -> list[float]:
+    def train(self, texts: list[str], labels: np.ndarray, *, lr: float, epochs: int, tau: float, batch_size: int, seed: int, max_steps: int | None = None) -> list[float]:
         torch = self.torch
         set_seed(seed)
         rng = np.random.default_rng(seed)
@@ -64,8 +62,7 @@ class ContrastiveEncoder:
         warmup_steps = max(1, int(0.1 * n_steps))
         optimizer = torch.optim.AdamW(self.model.parameters(), lr=lr)
         # Linear warm-up over the first 10% of the steps, then linear decay to zero
-        scheduler = torch.optim.lr_scheduler.LambdaLR(
-            optimizer, lambda step: min(1.0, (step + 1) / warmup_steps) * max(0.0, (n_steps - step) / n_steps))
+        scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lambda step: min(1.0, (step + 1) / warmup_steps) * max(0.0, (n_steps - step) / n_steps))
         use_amp = self.device == "cuda"
         scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
         self.model.train()
@@ -73,13 +70,10 @@ class ContrastiveEncoder:
         for step in range(n_steps):
             # Class-balanced batch with half grooming and half non-grooming anchors
             anchors = np.concatenate([rng.choice(messages_of_class[label], batch_size // 2) for label in (0, 1)])
-            positives = np.array([self._other_same_class(anchor, labels, messages_of_class, rng)
-                                  for anchor in anchors])
+            positives = np.array([self._other_same_class(anchor, labels, messages_of_class, rng) for anchor in anchors])
             with torch.autocast(device_type="cuda", dtype=torch.float16, enabled=use_amp):
-                anchor_emb = torch.nn.functional.normalize(
-                    self._encode_batch([texts[i] for i in anchors]).float(), dim=-1)
-                positive_emb = torch.nn.functional.normalize(
-                    self._encode_batch([texts[i] for i in positives]).float(), dim=-1)
+                anchor_emb = torch.nn.functional.normalize(self._encode_batch([texts[i] for i in anchors]).float(), dim=-1)
+                positive_emb = torch.nn.functional.normalize(self._encode_batch([texts[i] for i in positives]).float(), dim=-1)
                 logits = anchor_emb @ positive_emb.T / tau  # the diagonal holds the true pairs
                 loss = torch.nn.functional.cross_entropy(logits, torch.arange(len(anchors), device=self.device))
             optimizer.zero_grad(set_to_none=True)
@@ -110,8 +104,7 @@ class ContrastiveEncoder:
         self.model.eval()
         batches = []
         by_length = np.argsort([len(text) for text in texts])  # similar lengths per batch, less padding
-        with torch.no_grad(), torch.autocast(device_type="cuda", dtype=torch.float16,
-                                             enabled=self.device == "cuda"):
+        with torch.no_grad(), torch.autocast(device_type="cuda", dtype=torch.float16, enabled=self.device == "cuda"):
             for start in range(0, len(texts), batch_size):
                 batch = [texts[i] for i in by_length[start:start + batch_size]]
                 batches.append(self._encode_batch(batch).float().cpu().numpy())
@@ -126,8 +119,7 @@ class ContrastiveEncoder:
         self.tokenizer.save_pretrained(path)
 
 
-def pooled_embeddings(encoder: ContrastiveEncoder, convs: list[Conversation], rhos: list[float],
-                      batch_size: int, chunk_messages: int) -> dict[float, np.ndarray]:
+def pooled_embeddings(encoder: ContrastiveEncoder, convs: list[Conversation], rhos: list[float], batch_size: int, chunk_messages: int) -> dict[float, np.ndarray]:
     """Mean + max pooled message embeddings for every prefix proportion at once.
 
     Every message is encoded only once, and prefixes reuse the same embeddings.
@@ -141,8 +133,7 @@ def pooled_embeddings(encoder: ContrastiveEncoder, convs: list[Conversation], rh
     while chunk_start < len(convs):
         # Take whole conversations until the chunk is full (always at least one)
         chunk_end, n_chunk_messages = chunk_start, 0
-        while chunk_end < len(convs) and (chunk_end == chunk_start
-                                          or n_chunk_messages + convs[chunk_end].n_messages <= chunk_messages):
+        while chunk_end < len(convs) and (chunk_end == chunk_start or n_chunk_messages + convs[chunk_end].n_messages <= chunk_messages):
             n_chunk_messages += convs[chunk_end].n_messages
             chunk_end += 1
         texts = [msg.text for conv in convs[chunk_start:chunk_end] for msg in conv.messages]
@@ -154,8 +145,7 @@ def pooled_embeddings(encoder: ContrastiveEncoder, convs: list[Conversation], rh
             first_message += conv.n_messages
             for rho in rhos:
                 n_prefix = prefix_length(conv.n_messages, rho)
-                pooled[rho][conv_index] = np.concatenate([conv_emb[:n_prefix].mean(axis=0),
-                                                          conv_emb[:n_prefix].max(axis=0)])
+                pooled[rho][conv_index] = np.concatenate([conv_emb[:n_prefix].mean(axis=0), conv_emb[:n_prefix].max(axis=0)])
         del message_emb, texts
         chunk_start = chunk_end
     return pooled
@@ -187,9 +177,7 @@ class ContrastiveSVM(BaseModel):
         cap = self.cfg["max_messages_per_class"]
         if cap:
             rng = np.random.default_rng(self.seed)
-            keep = np.concatenate([
-                rng.choice(np.flatnonzero(labels == label), min(cap, (labels == label).sum()), replace=False)
-                for label in (0, 1)])
+            keep = np.concatenate([rng.choice(np.flatnonzero(labels == label), min(cap, (labels == label).sum()), replace=False) for label in (0, 1)])
             texts, labels = [texts[i] for i in keep], labels[keep]
         return texts, labels
 
@@ -198,11 +186,9 @@ class ContrastiveSVM(BaseModel):
 
     def _train_encoder(self, train, rho_train, lr, epochs) -> ContrastiveEncoder:
         texts, labels = self._training_messages(train, rho_train)
-        log.info("Training encoder on %d messages (%d grooming), lr=%g, epochs=%d",
-                 len(texts), int(labels.sum()), lr, epochs)
+        log.info("Training encoder on %d messages (%d grooming), lr=%g, epochs=%d", len(texts), int(labels.sum()), lr, epochs)
         encoder = self._new_encoder()
-        encoder.train(texts, labels, lr=lr, epochs=epochs, tau=self.cfg["tau"], batch_size=self.cfg["batch_size"],
-                      seed=self.seed, max_steps=self.cfg["max_steps"])
+        encoder.train(texts, labels, lr=lr, epochs=epochs, tau=self.cfg["tau"], batch_size=self.cfg["batch_size"], seed=self.seed, max_steps=self.cfg["max_steps"])
         return encoder
 
     def embeddings(self, convs: list[Conversation], rho: float) -> np.ndarray:
@@ -211,8 +197,7 @@ class ContrastiveSVM(BaseModel):
         conv_set = hash(tuple(conv.conv_id for conv in convs))
         if (conv_set, rho) not in self._cache:
             rhos = sorted({rho, *self.cfg["cache_rhos"]})
-            pooled = pooled_embeddings(self.encoder, convs, rhos, self.cfg["embed_batch_size"],
-                                       self.cfg["embed_chunk_messages"])
+            pooled = pooled_embeddings(self.encoder, convs, rhos, self.cfg["embed_batch_size"], self.cfg["embed_chunk_messages"])
             for pooled_rho, pooled_emb in pooled.items():
                 self._cache[(conv_set, pooled_rho)] = pooled_emb
         return self._cache[(conv_set, rho)]
@@ -229,9 +214,7 @@ class ContrastiveSVM(BaseModel):
             # Median imputer, because a prefix without a valid time has NaN start time (M2).
             # class_weight="balanced" because grooming is the minority class.
             # max_iter raised from 1000, which does not converge on 1,536 standardized features.
-            clf = make_pipeline(SimpleImputer(strategy="median"), StandardScaler(),
-                                LinearSVC(C=C, class_weight="balanced", dual="auto", max_iter=20000,
-                                          random_state=self.seed))
+            clf = make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), LinearSVC(C=C, class_weight="balanced", dual="auto", max_iter=20000, random_state=self.seed))
             clf.fit(X_train, y_train)
             val_pr_auc = pr_auc(y_val, clf.decision_function(X_val))
             log.info("  SVM C=%g val PR-AUC=%.4f", C, val_pr_auc)
@@ -242,13 +225,11 @@ class ContrastiveSVM(BaseModel):
     def fit(self, train, val, rho_train):
         y_train = np.array([conv.label for conv in train])
         y_val = np.array([conv.label for conv in val])
-        encoder_grid = ([(lr, epochs) for lr in self.cfg["lr"] for epochs in self.cfg["epochs"]]
-                        if self.cfg["tune_encoder"] else [(self.cfg["default_lr"], self.cfg["default_epochs"])])
+        encoder_grid = ([(lr, epochs) for lr in self.cfg["lr"] for epochs in self.cfg["epochs"]] if self.cfg["tune_encoder"] else [(self.cfg["default_lr"], self.cfg["default_epochs"])])
         best = None
         for lr, epochs in encoder_grid:
             self.encoder, self._cache = self._train_encoder(train, rho_train, lr, epochs), {}
-            val_pr_auc, C, clf = self._fit_svm(self._features(train, rho_train), y_train,
-                                               self._features(val, rho_train), y_val)
+            val_pr_auc, C, clf = self._fit_svm(self._features(train, rho_train), y_train, self._features(val, rho_train), y_val)
             if best is None or val_pr_auc > best[0]:
                 best = (val_pr_auc, lr, epochs, C, clf, self.encoder, dict(self._cache))
         val_pr_auc, lr, epochs, C, self.clf, self.encoder, self._cache = best
@@ -261,7 +242,5 @@ class ContrastiveSVM(BaseModel):
         # Score in slices, because the scaler inside the pipeline makes a float64 copy of the features,
         # which for the full PAN12 test set would double the memory in one go.
         step = self.cfg["predict_chunk"]
-        score = (np.concatenate([self.clf.decision_function(features[i:i + step])
-                                 for i in range(0, len(features), step)])
-                 if len(features) else np.zeros(0))
+        score = (np.concatenate([self.clf.decision_function(features[i:i + step]) for i in range(0, len(features), step)]) if len(features) else np.zeros(0))
         return score, (score > 0).astype(int)  # the SVM decides at the margin, 0

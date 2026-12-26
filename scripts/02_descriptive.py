@@ -69,16 +69,11 @@ def main() -> None:
         raise SystemExit("No data found.")
     stats = pd.concat(all_stats, ignore_index=True)
 
-    descriptive.label_distribution(stats.assign(split=None)).to_csv(table_dir / "label_distribution.csv",
-                                                                    index=False)
+    descriptive.label_distribution(stats.assign(split=None)).to_csv(table_dir / "label_distribution.csv", index=False)
     if split_stats:
-        descriptive.label_distribution(pd.concat(split_stats, ignore_index=True)).to_csv(
-            table_dir / "label_distribution_by_split.csv", index=False)
-    descriptive.per_class_summary(stats, ["n_messages", "n_words"]).to_csv(
-        table_dir / "length_summary.csv", index=False)
-    descriptive.per_class_summary(stats, ["n_participants", "top_sender_share", "turn_balance",
-                                          "speaker_switch_rate"]).to_csv(table_dir / "structure_summary.csv",
-                                                                         index=False)
+        descriptive.label_distribution(pd.concat(split_stats, ignore_index=True)).to_csv(table_dir / "label_distribution_by_split.csv", index=False)
+    descriptive.per_class_summary(stats, ["n_messages", "n_words"]).to_csv(table_dir / "length_summary.csv", index=False)
+    descriptive.per_class_summary(stats, ["n_participants", "top_sender_share", "turn_balance", "speaker_switch_rate"]).to_csv(table_dir / "structure_summary.csv", index=False)
     participant_table = descriptive.participant_distribution(stats)
     participant_table.to_csv(table_dir / "participants.csv", index=False)
     descriptive.length_filter_candidates(stats).to_csv(table_dir / "length_filter_candidates.csv", index=False)

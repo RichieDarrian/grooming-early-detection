@@ -74,8 +74,7 @@ def reliability_curve(p, y, bins: int = 10):
     """Mean predicted probability, observed positive rate, and count per bin."""
     p, y = np.asarray(p, dtype=float), np.asarray(y, dtype=float)
     bin_of = np.minimum((p * bins).astype(int), bins - 1)
-    rows = [(p[bin_of == b].mean(), y[bin_of == b].mean(), int((bin_of == b).sum()))
-            for b in range(bins) if (bin_of == b).any()]
+    rows = [(p[bin_of == b].mean(), y[bin_of == b].mean(), int((bin_of == b).sum())) for b in range(bins) if (bin_of == b).any()]
     return np.array(rows) if rows else np.zeros((0, 3))
 
 

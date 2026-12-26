@@ -20,8 +20,7 @@ def _job(job):
     """One scenario. ``job`` = (dataset, model, rho, model_seed, pool, pi0, beta, pi, kappa, sigma,
     reps, n, simulation_seed, policies), a tuple so it can be sent to a worker process."""
     dataset, model, rho, model_seed, pool, pi0, beta, pi, kappa, sigma, reps, n, simulation_seed, policies = job
-    batches = run_scenario(pool, pi0, beta=beta, pi=pi, kappa=kappa, sigma=sigma, reps=reps, n=n,
-                           seed=simulation_seed, policies=policies)
+    batches = run_scenario(pool, pi0, beta=beta, pi=pi, kappa=kappa, sigma=sigma, reps=reps, n=n, seed=simulation_seed, policies=policies)
     batches.insert(0, "model_seed", model_seed)
     batches.insert(0, "rho", rho)
     batches.insert(0, "model", model)
@@ -49,11 +48,7 @@ def summarize(raw: pd.DataFrame, keys=SCEN) -> pd.DataFrame:
     for key, batches in raw.groupby(keys + ["policy"]):
         tp = batches.tp.to_numpy(dtype=float)
         se = tp.std(ddof=1) / np.sqrt(len(tp)) if len(tp) > 1 else np.nan
-        rows.append({**dict(zip(keys + ["policy"], key)), "reps": len(batches),
-                     "tp_mean": tp.mean(), "tp_lo": tp.mean() - 1.96 * se, "tp_hi": tp.mean() + 1.96 * se,
-                     "tp_cvar10": cvar(tp, 0.10), "recall_b": batches.recall_b.mean(),
-                     "precision_b": batches.precision_b.mean(), "words_per_tp": batches.words_per_tp.mean(),
-                     "regret": batches.regret.mean(), "selected": batches.selected.mean()})
+        rows.append({**dict(zip(keys + ["policy"], key)), "reps": len(batches), "tp_mean": tp.mean(), "tp_lo": tp.mean() - 1.96 * se, "tp_hi": tp.mean() + 1.96 * se, "tp_cvar10": cvar(tp, 0.10), "recall_b": batches.recall_b.mean(), "precision_b": batches.precision_b.mean(), "words_per_tp": batches.words_per_tp.mean(), "regret": batches.regret.mean(), "selected": batches.selected.mean()})
     return pd.DataFrame(rows)
 
 
@@ -71,10 +66,5 @@ def compare(raw: pd.DataFrame, keys=SCEN, a="knapsack", b="risk_only") -> pd.Dat
             test = wilcoxon(tp[a], tp[b], zero_method="wilcox", alternative="two-sided")
             statistic, p_value = float(test.statistic), float(test.pvalue)
         se = gain.std(ddof=1) / np.sqrt(len(gain))
-        rows.append({**dict(zip(keys, key)), "reps": len(gain), f"tp_{a}": tp[a].mean(), f"tp_{b}": tp[b].mean(),
-                     "gain_mean": gain.mean(), "gain_lo": gain.mean() - 1.96 * se, "gain_hi": gain.mean() + 1.96 * se,
-                     "rel_gain": tp[a].mean() / tp[b].mean() - 1 if tp[b].mean() > 0 else np.nan,
-                     "gain_cvar10": cvar(gain, 0.10), "win": float((gain > 0).mean()),
-                     "tie": float((gain == 0).mean()), "loss": float((gain < 0).mean()),
-                     "wilcoxon_stat": statistic, "p_value": p_value})
+        rows.append({**dict(zip(keys, key)), "reps": len(gain), f"tp_{a}": tp[a].mean(), f"tp_{b}": tp[b].mean(), "gain_mean": gain.mean(), "gain_lo": gain.mean() - 1.96 * se, "gain_hi": gain.mean() + 1.96 * se, "rel_gain": tp[a].mean() / tp[b].mean() - 1 if tp[b].mean() > 0 else np.nan, "gain_cvar10": cvar(gain, 0.10), "win": float((gain > 0).mean()), "tie": float((gain == 0).mean()), "loss": float((gain < 0).mean()), "wilcoxon_stat": statistic, "p_value": p_value})
     return pd.DataFrame(rows)

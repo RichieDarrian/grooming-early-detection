@@ -133,16 +133,13 @@ class Lexicons:
         """Per-word rates. The emotion columns kept are those the original code uses."""
         n_words = max(1, len(doc))
         term_count = Counter(doc)
-        depeche = sum((self.depeche.get(term, np.zeros(8)) * count for term, count in term_count.items()),
-                      np.zeros(8))[[1, 2, 6, 7]]
-        nrc = sum((np.asarray(self.nrc.get(term, np.zeros(10))) * count for term, count in term_count.items()),
-                  np.zeros(10))[[0, 1, 4, 6, 7, 8]]
+        depeche = sum((self.depeche.get(term, np.zeros(8)) * count for term, count in term_count.items()), np.zeros(8))[[1, 2, 6, 7]]
+        nrc = sum((np.asarray(self.nrc.get(term, np.zeros(10))) * count for term, count in term_count.items()), np.zeros(10))[[0, 1, 4, 6, 7, 8]]
         n_emoticons = sum(count for term, count in term_count.items() if term in emoticons)
         n_correct_spelling = sum(count for term, count in term_count.items() if term in self.english)
         n_sexual = sum(count for term, count in term_count.items() if term in self.sexual)
         # Order of the original is depeche, emoticons, correct spelling, (time), sexual, nrc
-        return np.concatenate([depeche / n_words, [n_emoticons / n_words, n_correct_spelling / n_words],
-                               [n_sexual / n_words], nrc / n_words])
+        return np.concatenate([depeche / n_words, [n_emoticons / n_words, n_correct_spelling / n_words], [n_sexual / n_words], nrc / n_words])
 
 
 # Shared across model instances in one process, so the "same" regime does not
@@ -211,7 +208,8 @@ class BFPSR(BaseModel):
         features = self._features(train, rho_train, fit=True)
         # Default MLP of the original (one hidden layer of 100), only max_iter raised to converge
         self.clf = MLPClassifier(random_state=self.seed, max_iter=self.cfg["max_iter"]).fit(features, labels)
-        self.selected = {"vocabulary": len(self.psr.weights), "n_features": features.shape[1],
+        self.selected = {"vocabulary": len(self.psr.weights),
+                         "n_features": features.shape[1],
                          "lexicon_features": self.lexicons is not None}
 
     def predict(self, convs, rho):

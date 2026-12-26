@@ -124,10 +124,8 @@ def knapsack(p, cost, budget, rng=None, scale: float = 1e4, max_cells: float = 4
     return x
 
 
-POLICIES = {
-    "knapsack": knapsack,
-    "risk_only": risk_only,
-    "ratio_greedy": ratio_greedy,
-    "shortest_first": shortest_first,
-    "random": random_order,
-}
+POLICIES = {"knapsack": knapsack,
+            "risk_only": risk_only,
+            "ratio_greedy": ratio_greedy,
+            "shortest_first": shortest_first,
+            "random": random_order}

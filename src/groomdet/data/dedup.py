@@ -69,24 +69,20 @@ def deduplicate(convs: list[Conversation]) -> tuple[list[Conversation], dict]:
         keep.append(min(members))
         n_duplicates += len(members) - 1
     keep.sort()
-    report = {
-        "input": len(convs),
-        "duplicates_removed": n_duplicates,
-        "label_conflicts_removed": n_conflicts,
-        "output": len(keep),
-    }
+    report = {"input": len(convs),
+              "duplicates_removed": n_duplicates,
+              "label_conflicts_removed": n_conflicts,
+              "output": len(keep)}
     log.info("Deduplication %s", report)
     return [convs[index] for index in keep], report
 
 
 def _message_keys(conv: Conversation, min_tokens: int) -> set[str]:
     """Hashes of the messages long enough to be informative ("ok" or "lol" occur everywhere)."""
-    return {_md5(NON_ALNUM_RE.sub("", msg.text.lower())) for msg in conv.messages
-            if len(msg.text.split()) >= min_tokens}
+    return {_md5(NON_ALNUM_RE.sub("", msg.text.lower())) for msg in conv.messages if len(msg.text.split()) >= min_tokens}
 
 
-def cross_dataset_overlap(reference: list[Conversation], candidates: list[Conversation],
-                          threshold: float = 0.5, min_tokens: int = 4) -> set[str]:
+def cross_dataset_overlap(reference: list[Conversation], candidates: list[Conversation], threshold: float = 0.5, min_tokens: int = 4) -> set[str]:
     """Return conv_ids in ``candidates`` that overlap with ``reference``.
 
     A candidate overlaps when its whole-conversation hash matches, or when at

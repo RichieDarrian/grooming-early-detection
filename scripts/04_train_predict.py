@@ -97,12 +97,12 @@ def load_test_sets(args, cfg, cfg_data, train_all, val_all, out_root) -> dict:
         test = load_processed(cfg_data, dataset, "test")
         if dataset != args.dataset:
             overlap_cfg = cfg_data["cross_dataset"]
-            flagged = cross_dataset_overlap(train_all + val_all, test, overlap_cfg["overlap_threshold"],
-                                            overlap_cfg["min_tokens"])
+            flagged = cross_dataset_overlap(train_all + val_all, test, overlap_cfg["overlap_threshold"], overlap_cfg["min_tokens"])
             test = [conv for conv in test if conv.conv_id not in flagged]
-            save_json({"train": args.dataset, "test": dataset, "removed_overlap": len(flagged),
-                       "remaining": len(test)},
-                      out_root / "tables" / f"cross_overlap_{args.dataset}-to-{dataset}.json")
+            save_json({"train": args.dataset,
+                       "test": dataset,
+                       "removed_overlap": len(flagged),
+                       "remaining": len(test)}, out_root / "tables" / f"cross_overlap_{args.dataset}-to-{dataset}.json")
         if args.model == "m4" and cfg.get("subset_size"):
             test = model_subset(cfg_data, test, dataset, cfg["subset_size"], cfg["seeds"][0], "m4")
         elif args.model == "m3" and cfg.get("test_subset_size"):
@@ -125,8 +125,7 @@ def main() -> None:
     parser.add_argument("--data-config", default="configs/data.yaml")
     parser.add_argument("--model-config", default=None)
     parser.add_argument("--set", nargs="*", default=[], help="config overrides key=value")
-    parser.add_argument("--part", nargs=2, type=int, metavar=("I", "N"), default=None,
-                        help="M4 only, predict part I of N of the test set (long runs can then be resumed)")
+    parser.add_argument("--part", nargs=2, type=int, metavar=("I", "N"), default=None, help="M4 only, predict part I of N of the test set (long runs can then be resumed)")
     parser.add_argument("--limit-train", type=int, default=None, help="for debugging, subsample the training data")
     parser.add_argument("--limit-eval", type=int, default=None, help="for debugging, subsample the val/test data")
     args = parser.parse_args()
@@ -156,11 +155,9 @@ def main() -> None:
             name = run_name(args.model, args.dataset, args.dataset, args.regime, rho_train, seed)
             run_cfg = dict(cfg)
             if config_id == "m2":  # M2 reuses the encoder of the matching M1 run
-                run_cfg["m1_workdir"] = str(model_root / run_name("m1", args.dataset, args.dataset, args.regime,
-                                                                  rho_train, seed))
+                run_cfg["m1_workdir"] = str(model_root / run_name("m1", args.dataset, args.dataset, args.regime, rho_train, seed))
 
-            log.info("=== %s | train rho=%.2f | seed=%d | %d train, %d val ===",
-                     args.model, rho_train, seed, len(train), len(val))
+            log.info("=== %s | train rho=%.2f | seed=%d | %d train, %d val ===", args.model, rho_train, seed, len(train), len(val))
             start = time.time()
             model = build_model(args.model, run_cfg, seed, str(model_root / name))
             model.fit(train, val, rho_train)
@@ -172,25 +169,25 @@ def main() -> None:
                 val_frames = []
                 if args.model != "m4":
                     score, pred = model.predict(val, rho)
-                    val_frames.append(build_frame(val, rho, score, pred, model=args.model,
-                                                  train_dataset=args.dataset, regime=args.regime,
-                                                  rho_train=rho_train, seed=seed))
+                    val_frames.append(build_frame(val, rho, score, pred, model=args.model, train_dataset=args.dataset, regime=args.regime, rho_train=rho_train, seed=seed))
                 for dataset, test in test_sets.items():
                     score, pred = model.predict(test, rho)
-                    predictions = build_frame(test, rho, score, pred, model=args.model, train_dataset=args.dataset,
-                                              regime=args.regime, rho_train=rho_train, seed=seed)
+                    predictions = build_frame(test, rho, score, pred, model=args.model, train_dataset=args.dataset, regime=args.regime, rho_train=rho_train, seed=seed)
                     if dataset == args.dataset:
                         predictions = pd.concat(val_frames + [predictions], ignore_index=True)
-                    save_predictions(predictions, pred_dir, run_name(args.model, args.dataset, dataset,
-                                                                     args.regime, rho, seed))
+                    save_predictions(predictions, pred_dir, run_name(args.model, args.dataset, dataset, args.regime, rho, seed))
                     test_rows = predictions[predictions.split == "test"]
-                    log.info("  %s rho=%.2f, test n=%d, positives=%d, predicted positive=%d",
-                             dataset, rho, len(test_rows), test_rows.y.sum(), test_rows.pred.sum())
-            save_json({"model": args.model, "train_dataset": args.dataset, "regime": args.regime,
-                       "rho_train": rho_train, "seed": seed, "selected": model.selected,
-                       "fit_seconds": round(fit_seconds, 1), "n_train": len(train), "n_val": len(val),
-                       "config": run_cfg},
-                      hparam_dir / f"{name}.json")
+                    log.info("  %s rho=%.2f, test n=%d, positives=%d, predicted positive=%d", dataset, rho, len(test_rows), test_rows.y.sum(), test_rows.pred.sum())
+            save_json({"model": args.model,
+                       "train_dataset": args.dataset,
+                       "regime": args.regime,
+                       "rho_train": rho_train,
+                       "seed": seed,
+                       "selected": model.selected,
+                       "fit_seconds": round(fit_seconds, 1),
+                       "n_train": len(train),
+                       "n_val": len(val),
+                       "config": run_cfg}, hparam_dir / f"{name}.json")
 
 
 if __name__ == "__main__":

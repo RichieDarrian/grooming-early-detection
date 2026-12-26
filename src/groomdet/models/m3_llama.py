@@ -71,13 +71,11 @@ class LlamaClassifier(BaseModel):
         lines = [message_line(msg) for msg in prefix]
         # +1 token per line for the newline that joins them
         token_counts = [len(self.tokenizer(line, add_special_tokens=False)["input_ids"]) + 1 for line in lines]
-        keep = select_messages([msg.text for msg in prefix], token_counts, self.max_tokens - 8, self._embed_fn,
-                               self.cfg["recent_fraction"])
+        keep = select_messages([msg.text for msg in prefix], token_counts, self.max_tokens - 8, self._embed_fn, self.cfg["recent_fraction"])
         return "\n".join(lines[i] for i in keep)
 
     def _encode(self, texts: list[str]):
-        return self.tokenizer(texts, padding=True, truncation=True, max_length=self.max_tokens,
-                              return_tensors="pt")
+        return self.tokenizer(texts, padding=True, truncation=True, max_length=self.max_tokens, return_tensors="pt")
 
     # --- model -------------------------------------------------------------------
     def _new_model(self):
@@ -93,14 +91,11 @@ class LlamaClassifier(BaseModel):
             dtype = torch.float16
         else:
             dtype = torch.float32
-        model = AutoModelForSequenceClassification.from_pretrained(
-            self.model_name, num_labels=2, torch_dtype=dtype)
+        model = AutoModelForSequenceClassification.from_pretrained(self.model_name, num_labels=2, torch_dtype=dtype)
         model.config.pad_token_id = self.tokenizer.pad_token_id
         if use_lora:
             from peft import LoraConfig, TaskType, get_peft_model
-            lora_config = LoraConfig(task_type=TaskType.SEQ_CLS, r=self.cfg["lora_r"],
-                                     lora_alpha=self.cfg["lora_alpha"], lora_dropout=self.cfg["lora_dropout"],
-                                     target_modules=self.cfg["lora_targets"])
+            lora_config = LoraConfig(task_type=TaskType.SEQ_CLS, r=self.cfg["lora_r"], lora_alpha=self.cfg["lora_alpha"], lora_dropout=self.cfg["lora_dropout"], target_modules=self.cfg["lora_targets"])
             model = get_peft_model(model, lora_config)
             if dtype == torch.float16:
                 for param in model.parameters():
@@ -166,16 +161,13 @@ class LlamaClassifier(BaseModel):
         effective_batch = self.cfg["effective_batch"]  # conversations per optimizer update
         n_pos = max(1, int(y.sum()))
         # Balanced class weights n / (2 * n_class), so both classes count equally in the loss
-        class_weights = torch.tensor([len(y) / (2 * (len(y) - n_pos)), len(y) / (2 * n_pos)],
-                                     dtype=torch.float32, device=self.device)
+        class_weights = torch.tensor([len(y) / (2 * (len(y) - n_pos)), len(y) / (2 * n_pos)], dtype=torch.float32, device=self.device)
         loss_fn = torch.nn.CrossEntropyLoss(weight=class_weights)
         lengths = self._lengths(texts)
         n_updates = max(1, int(np.ceil(len(texts) * epochs / effective_batch)))
         warmup_updates = max(1, int(0.05 * n_updates))
         # Linear warm-up over the first 5% of the updates, then linear decay to zero
-        scheduler = torch.optim.lr_scheduler.LambdaLR(
-            optimizer, lambda update: min(1.0, (update + 1) / warmup_updates)
-            * max(0.0, (n_updates - update) / n_updates))
+        scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lambda update: min(1.0, (update + 1) / warmup_updates) * max(0.0, (n_updates - update) / n_updates))
         rng = np.random.default_rng(self.seed)
         scaler = torch.amp.GradScaler("cuda", enabled=self.use_fp16_amp)
         best = (-1.0, None, 0)
@@ -203,16 +195,14 @@ class LlamaClassifier(BaseModel):
                     optimizer.zero_grad(set_to_none=True)
                     n_accumulated = 0
                 if batch_number % 100 == 0:
-                    log.info("epoch %d, %d/%d conversations, loss %.4f", epoch, n_seen, len(texts),
-                             np.mean(losses[-100:]))
+                    log.info("epoch %d, %d/%d conversations, loss %.4f", epoch, n_seen, len(texts), np.mean(losses[-100:]))
             val_pr_auc = pr_auc(y_val, self._scores(model, val_texts))
             if self.device == "cuda":
                 torch.cuda.empty_cache()  # scoring batches fragment memory before the next epoch
             log.info("epoch %d val PR-AUC %.4f", epoch, val_pr_auc)
             if val_pr_auc > best[0]:
                 # With LoRA only the adapters and the head ("score") change, so only they are kept
-                best_state = {name: value.detach().cpu().clone() for name, value in model.state_dict().items()
-                              if not self.cfg["use_lora"] or "lora" in name or "score" in name}
+                best_state = {name: value.detach().cpu().clone() for name, value in model.state_dict().items() if not self.cfg["use_lora"] or "lora" in name or "score" in name}
                 best = (val_pr_auc, best_state, epoch)
         model.load_state_dict(best[1], strict=False)
         return model, best[0], best[2]

@@ -14,8 +14,7 @@ def rho_star(root: Path, dataset: str, model: str, default: float = 0.3) -> floa
     path = root / "tables" / "predictive" / "early_detection.csv"
     if path.exists():
         early = pd.read_csv(path)
-        row = early[(early.dataset == dataset) & (early.train_dataset == dataset) & (early.model == model)
-                    & (early.regime == "full")]
+        row = early[(early.dataset == dataset) & (early.train_dataset == dataset) & (early.model == model) & (early.regime == "full")]
         if len(row) and not np.isnan(row.rho_star.iloc[0]):
             return float(row.rho_star.iloc[0])
     return default  # no acceptable early prefix, so fall back to 30%

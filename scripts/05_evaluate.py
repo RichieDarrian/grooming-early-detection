@@ -59,11 +59,7 @@ def per_run(predictions: pd.DataFrame, n_boot: int, with_ci: bool = True) -> pd.
 
 def summarize(runs: pd.DataFrame) -> pd.DataFrame:
     """Mean and standard deviation of every metric over seeds."""
-    return runs.groupby(GROUP_KEYS).agg(
-        n_seeds=("seed", "nunique"), n=("n", "first"), positives=("positives", "first"),
-        **{f"{metric}_mean": (metric, "mean") for metric in METRICS},
-        **{f"{metric}_sd": (metric, "std") for metric in METRICS},
-    ).reset_index()
+    return runs.groupby(GROUP_KEYS).agg(n_seeds=("seed", "nunique"), n=("n", "first"), positives=("positives", "first"), **{f"{metric}_mean": (metric, "mean") for metric in METRICS}, **{f"{metric}_sd": (metric, "std") for metric in METRICS}).reset_index()
 
 
 def mcnemar_table(predictions: pd.DataFrame) -> pd.DataFrame:
@@ -74,8 +70,7 @@ def mcnemar_table(predictions: pd.DataFrame) -> pd.DataFrame:
         # One run per model, the one with the smallest seed
         first_run = {model: runs[runs.seed == runs.seed.min()] for model, runs in group.groupby("model")}
         for model_a, model_b in itertools.combinations(sorted(first_run), 2):
-            rows.append({**dict(zip(keys, key)), "model_a": model_a, "model_b": model_b,
-                         **mcnemar_recall(first_run[model_a], first_run[model_b])})
+            rows.append({**dict(zip(keys, key)), "model_a": model_a, "model_b": model_b, **mcnemar_recall(first_run[model_a], first_run[model_b])})
     return pd.DataFrame(rows)
 
 
@@ -86,8 +81,7 @@ def plot_f1(summary: pd.DataFrame, out_dir: Path) -> None:
         fig, ax = plt.subplots(figsize=(6, 4))
         for model, model_rows in group.groupby("model"):
             model_rows = model_rows.sort_values("rho")
-            ax.errorbar(model_rows.rho * 100, model_rows.f1_mean, yerr=model_rows.f1_sd.fillna(0), marker="o",
-                        capsize=3, label=model)  # error bar = SD over seeds (0 for single-seed models)
+            ax.errorbar(model_rows.rho * 100, model_rows.f1_mean, yerr=model_rows.f1_sd.fillna(0), marker="o", capsize=3, label=model)  # error bar = SD over seeds (0 for single-seed models)
         ax.set_xlabel("observed prefix (% of messages)")
         ax.set_ylabel("F1 (test)")
         ax.set_xticks([10, 30, 50, 100])
@@ -131,11 +125,8 @@ def main() -> None:
     two_person_summary = summarize(per_run(two_person, 0, with_ci=False)) if len(two_person) else pd.DataFrame()
     two_person_summary.to_csv(table_dir / "two_person_subset.csv", index=False)
     if len(two_person_summary):
-        shortcut = summary[summary.model.isin(["m2", "m2_noshortcut"])].merge(
-            two_person_summary[GROUP_KEYS + ["f1_mean", "pr_auc_mean"]], on=GROUP_KEYS, how="left",
-            suffixes=("", "_two_person"))
-        shortcut[GROUP_KEYS + ["f1_mean", "pr_auc_mean", "f1_mean_two_person", "pr_auc_mean_two_person"]].to_csv(
-            table_dir / "shortcut_check.csv", index=False)
+        shortcut = summary[summary.model.isin(["m2", "m2_noshortcut"])].merge(two_person_summary[GROUP_KEYS + ["f1_mean", "pr_auc_mean"]], on=GROUP_KEYS, how="left", suffixes=("", "_two_person"))
+        shortcut[GROUP_KEYS + ["f1_mean", "pr_auc_mean", "f1_mean_two_person", "pr_auc_mean_two_person"]].to_csv(table_dir / "shortcut_check.csv", index=False)
 
     mcnemar_table(predictions).to_csv(table_dir / "mcnemar.csv", index=False)
     summary[summary.train_dataset != summary.dataset].to_csv(table_dir / "cross_dataset.csv", index=False)

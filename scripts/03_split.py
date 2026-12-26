@@ -53,11 +53,9 @@ def main() -> None:
     table_dir.mkdir(parents=True, exist_ok=True)
     prefix_table(convs, cfg["prefix"]["rhos"]).to_parquet(table_dir / f"prefix_{args.dataset}.parquet")
 
-    split_counts = {split: {"total": sum(conv.split == split for conv in convs),
-                            "positive": sum(conv.split == split and conv.label == 1 for conv in convs)}
-                    for split in ("train", "val", "test")}
-    save_json({"length_filter": filter_report, "splits": split_counts},
-              table_dir / f"split_report_{args.dataset}.json")
+    split_counts = {split: {"total": sum(conv.split == split for conv in convs), "positive": sum(conv.split == split and conv.label == 1 for conv in convs)} for split in ("train", "val", "test")}
+    save_json({"length_filter": filter_report,
+               "splits": split_counts}, table_dir / f"split_report_{args.dataset}.json")
     log.info("Conversations per split %s", split_counts)
 
 

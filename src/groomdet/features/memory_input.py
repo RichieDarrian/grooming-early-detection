@@ -29,8 +29,7 @@ def _cosine(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return a @ b.T
 
 
-def select_messages(texts: Sequence[str], token_counts: Sequence[int], budget: int,
-                    embed_fn: Optional[EmbedFn] = None, recent_fraction: float = 0.5) -> list[int]:
+def select_messages(texts: Sequence[str], token_counts: Sequence[int], budget: int, embed_fn: Optional[EmbedFn] = None, recent_fraction: float = 0.5) -> list[int]:
     """Return the indices (in chronological order) of the messages to keep.
 
     ``texts`` and ``token_counts`` hold one entry per message, in chronological order.
