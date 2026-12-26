@@ -15,6 +15,10 @@ torch>=2.2
 transformers>=4.45
 accelerate>=0.30
 peft>=0.11
+# Solvers used in the Prescriptive Data Science notebook
+ortools>=9.10
+pyomo>=6.7
+highspy>=1.7
 # Development
 pytest>=8.0
 nbstripout>=0.7
