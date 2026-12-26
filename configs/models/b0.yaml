@@ -1,5 +1,5 @@
 # B0, BF-PSR baseline (Milon-Flores & Cordeiro, 2022), original settings
-seeds: [42]
+seeds: [0, 1, 2]           # three seeds like M1 and M2 (the original code used 42 only)
 use_somajo: true
 min_count: 3          # vocabulary threshold of the original code
 max_iter: 600         # MLPClassifier(max_iter=600)

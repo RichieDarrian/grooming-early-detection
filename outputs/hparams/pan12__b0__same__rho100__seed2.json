@@ -1,0 +1,24 @@
+{
+  "model": "b0",
+  "train_dataset": "pan12",
+  "regime": "same",
+  "rho_train": 1.0,
+  "seed": 2,
+  "selected": {
+    "vocabulary": 34588,
+    "n_features": 10,
+    "lexicon_features": false
+  },
+  "fit_seconds": 10.5,
+  "n_train": 21258,
+  "n_val": 3752,
+  "config": {
+    "seeds": [
+      42
+    ],
+    "use_somajo": true,
+    "min_count": 3,
+    "max_iter": 600,
+    "lexicon_dir": null
+  }
+}
